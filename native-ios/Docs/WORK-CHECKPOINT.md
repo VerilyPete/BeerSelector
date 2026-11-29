@@ -1,3 +1,18 @@
+## The Beerfinder's queued beers in a pinned drawer — November 29, 2026
+
+Plan: `plans/finder-queued-drawer.md` (local). Pete asked for it so the queue is reachable from 100+ beers down the list. It replaces the QUEUED group from #85 before testers saw it.
+
+- A `QUEUED · 3` handle (`finder-queued-drawer`) sits under the filter row whenever a Beerfinder beer is queued. It starts closed. A check-in only raises its count.
+- Open, the drawer (`finder-queued-group`) shows three cards in one column, or two rows in a wider layout, and scrolls for the rest. A `SCROLL FOR MORE` strip (`finder-queued-more`) under the cards shows until the end is reached.
+- The drawer never takes more than 60% of the space under the handle, and under that limit it shows whole rows. With the keyboard up on a 16e that is one card.
+- An opened card scrolls inside the drawer; it doesn't make the drawer taller.
+- Search and the container filter no longer apply to queued beers (Pete: nobody searches their queue). The handle and count line always give the whole queue.
+- Open or closed survives tab switches. It resets to closed on launch, on a member or store change, and when the queue empties. `QueuedDrawerState` holds these rules; `QueuedDrawerTests` covers them.
+- The `QUEUED` and `TO DISCOVER` headings are gone. A filtered-out Beerfinder list reads "No beers to discover match your filters".
+- New fixtures: `--preview-queue-state long` (five queued) and `--preview-list-state long` (40 more beers, in memory).
+- Maestro lists cards that the drawer clips, so `assertNotVisible` can't show a fourth card is hidden. `finder-queued-drawer-long.yaml` taps where the fifth card would be and checks it stays collapsed. Hiding the closed drawer from accessibility has to be applied to the cards, not the scroll view's container.
+- At AX5 on a 16e the Beerfinder header already fills the screen (an existing gap), so the open drawer has no room and shows nothing there.
+
 ## Queue and Rewards in every header, three or four New on Tap rows — November 17, 2026
 
 Plan: `plans/header-actions-and-three-new-rows.md`. Pete asked for all three changes on November 17.

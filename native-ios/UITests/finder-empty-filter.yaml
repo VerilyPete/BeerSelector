@@ -9,7 +9,7 @@ appId: org.verily.FSbeerselector
     id: search-input
 - inputText: no-such-beer
 - pressKey: Enter
-- assertVisible: "No beers match your filters"
+- assertVisible: "No beers to discover match your filters"
 - assertVisible:
     id: retry-beer-refresh
 - tapOn:
@@ -18,4 +18,4 @@ appId: org.verily.FSbeerselector
 - assertVisible:
     id: container-filter-all
     selected: true
-- assertNotVisible: "No beers match your filters"
+- assertNotVisible: "No beers to discover match your filters"

@@ -23,7 +23,7 @@ appId: org.verily.FSbeerselector
 - assertVisible:
     id: container-filter-cans
     selected: true
-- assertVisible: "3 to discover"
+- assertVisible: "3 to discover · 1 queued"
 - assertVisible: "Founders All Day IPA"
 - assertNotVisible: "Sierra Nevada Pale Ale"
 - tapOn:

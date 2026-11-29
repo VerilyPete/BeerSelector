@@ -4,6 +4,8 @@
 # stops at the confirmation; the unit tests cover the removal itself.
 appId: org.verily.FSbeerselector
 ---
+- tapOn:
+    id: finder-queued-drawer
 - assertVisible:
     id: queued-delete-q1
     text: "Delete Bell's Two Hearted from queue"

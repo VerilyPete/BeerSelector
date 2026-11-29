@@ -99,6 +99,9 @@ extension AppModel {
             switch arguments[index+1] {
             case "loading": queue = []; queueLoaded = false; loadingQueue = true
             case "empty": queue = []
+            case "long":
+                // Five queued beers the taplist resolves: more than the Beerfinder's drawer shows at once.
+                queue = allBeers.sorted { (Int($0.id) ?? 0) < (Int($1.id) ?? 0) }.prefix(5).enumerated().map { QueueEntry(id:"long\($0.offset + 1)",name:$0.element.brew_name,date:"Sep 12, 2026 · 12:5\($0.offset)pm") }
             case "busy": if let entry = queue.first { busyIDs.insert(entry.id) }
             case "error": queue = []; queueLoaded = false; queueError = "Couldn’t refresh your queue. Please try again."
             case "cached-error": queueError = "Couldn’t refresh your queue. Please try again."
@@ -130,6 +133,12 @@ extension AppModel {
         switch Self.argument("--preview-list-state",in:arguments) {
         case "refreshing": refreshing = true
         case "empty": allBeers = []; tastedBeers = []
+        case "long":
+            // In memory only, like the undated tastings: enough beers that the Beerfinder must scroll on any device.
+            allBeers += (1...40).map { index in
+                var beer = Beer(id:"long-\(index)",name:"Long List Beer \(String(format:"%02d",index))"); beer.brewer = "Flying Saucer"; beer.brew_style = "Lager"; beer.brew_container = "Draft"; beer.abv = 5.0; beer.container_type = "pint"
+                return beer
+            }
         default: break
         }
         if arguments.contains("--preview-banners") {

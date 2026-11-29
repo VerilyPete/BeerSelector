@@ -1,0 +1,84 @@
+# Launch on an isolated iPhone simulator with --preview-fixtures --preview-queue-style --preview-screen finder.
+# Queued beers sit in a drawer pinned under the filter row. It is closed until the
+# member opens it, remembers that across tabs, and is untouched by search and filters.
+appId: org.verily.FSbeerselector
+---
+- assertVisible:
+    id: finder-queued-drawer
+    text: "Collapsed"
+- assertNotVisible:
+    id: queued-beer-item-1
+- tapOn:
+    id: finder-queued-drawer
+- assertVisible:
+    id: finder-queued-drawer
+    text: "Expanded"
+- assertVisible:
+    id: queued-beer-item-1
+    childOf:
+      id: finder-queued-group
+- assertVisible:
+    id: queued-beer-item-4
+    below:
+      id: queued-beer-item-1
+# Two beers fit: nothing more to scroll to.
+- assertNotVisible:
+    id: finder-queued-more
+# Search and the container filter act on the list only.
+- tapOn:
+    id: search-input
+- inputText: "sierra"
+- pressKey: Enter
+- assertVisible: "1 to discover · 2 queued"
+- assertVisible:
+    id: queued-beer-item-1
+- assertVisible:
+    id: queued-beer-item-4
+- tapOn: "Clear search"
+- tapOn:
+    id: container-filter-cans
+- assertVisible: "3 to discover · 2 queued"
+- assertVisible:
+    id: queued-beer-item-1
+- assertVisible:
+    id: queued-beer-item-4
+- tapOn:
+    id: container-filter-all
+# Closing the drawer leaves an open list card open.
+- tapOn:
+    id: beer-item-2
+- assertVisible:
+    id: beer-item-2
+    text: "Expanded"
+- tapOn:
+    id: finder-queued-drawer
+- assertVisible:
+    id: beer-item-2
+    text: "Expanded"
+- assertNotVisible:
+    id: queued-beer-item-1
+# Closing it closes an open queued card.
+- tapOn:
+    id: finder-queued-drawer
+- tapOn:
+    id: queued-beer-item-1
+- assertVisible:
+    id: queued-beer-item-1
+    text: "Expanded"
+- tapOn:
+    id: finder-queued-drawer
+- tapOn:
+    id: finder-queued-drawer
+- assertVisible:
+    id: queued-beer-item-1
+    text: "Collapsed"
+# Open survives a tab switch.
+- tapOn:
+    id: tab-beers
+- tapOn:
+    id: tab-finder
+- assertVisible:
+    id: finder-queued-drawer
+    text: "Expanded"
+- assertVisible:
+    id: queued-beer-item-1
