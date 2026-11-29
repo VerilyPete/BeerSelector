@@ -1,4 +1,5 @@
 import XCTest
+import Combine
 @testable import BeerSelectorNative
 
 final class MissedCreditModelTests: XCTestCase {
@@ -191,6 +192,27 @@ final class MissedCreditModelTests: XCTestCase {
             XCTAssertEqual(model.allBeers.map(\.id),["real-beer"])
             XCTAssertEqual(model.queuedBeerIDs,["real-beer"])
             XCTAssertEqual(model.recommendationSnapshot.queueValidation,freshness,"In-flight work and queue freshness survive too")
+        }
+    }
+    @MainActor func testTheMockMemberIsNeverPublishedBesideTheRealMembersData() async throws {
+        try await withModel { model,db,upstream in
+            try db.replaceBeers([Beer(id:"real-beer",name:"Real Beer")]); try model.reload()
+            try db.enqueue(type:"CHECK_IN_BEER",payload:["beerId":"real-beer","memberId":"1","storeId":"1"]); try model.reload()
+            upstream.queue = [("7","Real Beer","Nov 28, 2026 @ 04:44:28pm")]
+            await model.refreshQueue()
+            XCTAssertFalse(model.queue.isEmpty); XCTAssertFalse(model.operations.isEmpty)
+            let preview = FileManager.default.temporaryDirectory.appendingPathComponent("native-preview")
+            try? FileManager.default.removeItem(at:preview)
+            defer { try? FileManager.default.removeItem(at:preview) }
+            var seenWithMockMember: [[String]] = []
+            let watch = model.$session.sink { next in
+                if next?.memberId == "preview" {
+                    seenWithMockMember.append(model.allBeers.map(\.id) + model.queue.map(\.id) + model.operations.map(\.id) + model.queuedBeerIDs.sorted())
+                }
+            }
+            defer { watch.cancel() }
+            try model.loadPreviewFixtures(arguments:["--preview-fixtures"])
+            XCTAssertEqual(seenWithMockMember,[[]],"The mock member never arrives beside the real member's taplist, queue or operations")
         }
     }
     @MainActor func testAMockSessionWhoseSavedStateIsUnreadableKeepsNoneOfTheRealAccount() async throws {

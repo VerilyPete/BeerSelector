@@ -41,11 +41,11 @@ extension AppModel {
         }
         invalidatePreviewWork()
         previewFixtures = true
+        // Forget the real account before the mock member is published. reload() then fills
+        // these from the preview database; anything it cannot read stays empty.
+        recentTastings = []; beerFeedback = []; allBeers = []; tastedBeers = []; rewards = []; operations = []; missedCredits = []; queue = []
         db = previewDB
         session = previewSession
-        // reload() fills these from the preview database; any part it cannot read stays
-        // empty rather than keeping the real account's copy.
-        recentTastings = []; beerFeedback = []; allBeers = []; tastedBeers = []; rewards = []; operations = []; missedCredits = []
         queue = member ? [QueueEntry(id:"q1",name:"Bell's Two Hearted",date:"Sep 10, 2026")] : []
         queueLoaded = true; queueError = nil; loadingQueue = false
         rewardsLoaded = true; rewardsError = nil; rewardsNotice = nil
