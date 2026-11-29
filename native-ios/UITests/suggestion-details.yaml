@@ -1,4 +1,4 @@
-# Launch on an isolated simulator with --preview-fixtures --preview-recommendations
+# Launch on an isolated iPhone simulator (like recommendations.yaml, its scroll steps do not reach the cards on iPad) with --preview-fixtures --preview-recommendations
 # --preview-suggestion-mode apple-intelligence --preview-ai-outcome success --preview-empty-description 6
 # --preview-check-in-outcomes added. Open details never change Select → Add.
 # Details adds the Added date and the description; several cards stay open at once.
