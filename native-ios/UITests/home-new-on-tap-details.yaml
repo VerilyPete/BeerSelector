@@ -28,8 +28,10 @@ appId: org.verily.FSbeerselector
     id: beer-item-1
 - assertNotVisible:
     id: home-details-1
-- assertNotVisible:
+- assertVisible:
     id: beer-item-1
-    text: "Expanded"
+    text: "Collapsed"
+    childOf:
+      id: home-new-on-tap
 - assertVisible:
     id: home-fixed

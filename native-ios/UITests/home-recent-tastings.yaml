@@ -39,3 +39,7 @@ appId: org.verily.FSbeerselector
     id: home-tasting-details-tasted-0
 - assertNotVisible:
     id: beer-description-tasted-1
+- assertNotVisible:
+    text: "Description"
+    childOf:
+      id: home-tasting-details-tasted-1
