@@ -954,6 +954,26 @@ final class AccountSafetyTests: XCTestCase {
             XCTAssertEqual(model.queue,[])
         }
     }
+    @MainActor func testAConfirmedDeleteIsDroppedIfTheAccountChangesBeforeItRuns() async throws {
+        try await withModel { model,_,fixture,_ in
+            var deletes: [String] = []
+            fixture.handler = { request in
+                switch request.url!.path {
+                case "/memberQueues.php":
+                    return (200,Data(#"<h3 class="brewName">Chosen<div class="brew_added_date">Nov 28, 2026 @ 04:44:28pm</div></h3><a href="deleteQueuedBrew.php?cid=42">Delete</a>"#.utf8))
+                case "/deleteQueuedBrew.php": deletes.append(request.url!.query ?? ""); return (200,Data())
+                default: return try self.response(request)
+                }
+            }
+            await model.refreshQueue()
+            model.requestQueueDeletion(try XCTUnwrap(model.queue.first))
+            let deletion = try XCTUnwrap(model.confirmQueueDeletion())
+            model.invalidatePreviewWork()
+            XCTAssertEqual(model.queue.map(\.id),["42"],"The row is still queued; only the account epoch moved")
+            await deletion.value
+            XCTAssertEqual(deletes,[],"A delete confirmed under one account never runs under the next")
+        }
+    }
     @MainActor func testQueueResponseAfterLogoutCannotRestoreQueue() async throws {
         try await withModel { model,_,fixture,_ in
             fixture.handler = { request in
