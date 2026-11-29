@@ -266,11 +266,11 @@ struct BeerExpandedDetails: View {
     var emptyDescription: String? = nil
     var body: some View {
         if let dateLabel { Text("\(dateLabel): \(beer.displayDate)").font(Robo.mono(10)).foregroundStyle(Robo.textSecondary) }
-        if !beer.brew_description.isEmpty {
+        if let emptyDescription, beer.plainDescription.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty {
+            Text(emptyDescription).font(Robo.body(14)).foregroundStyle(Robo.textSecondary).accessibilityIdentifier("beer-description-\(beer.id)")
+        } else if !beer.brew_description.isEmpty {
             Text("Description").font(Robo.title(13)).foregroundStyle(Robo.textPrimary)
             Text(beer.plainDescription).font(Robo.body(14)).foregroundStyle(Robo.textSecondary).lineSpacing(4).accessibilityIdentifier("beer-description-\(beer.id)")
-        } else if let emptyDescription {
-            Text(emptyDescription).font(Robo.body(14)).foregroundStyle(Robo.textSecondary).accessibilityIdentifier("beer-description-\(beer.id)")
         }
     }
 }

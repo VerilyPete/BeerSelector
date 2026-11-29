@@ -1,5 +1,6 @@
 # Launch on an isolated simulator with --preview-fixtures --preview-recommendations
-# --preview-suggestion-mode apple-intelligence --preview-ai-outcome success --preview-empty-description 6.
+# --preview-suggestion-mode apple-intelligence --preview-ai-outcome success --preview-empty-description 6
+# --preview-check-in-outcomes added. Open details never change Select → Add.
 # Details adds the Added date and the description; several cards stay open at once.
 appId: org.verily.FSbeerselector
 ---
@@ -42,3 +43,17 @@ appId: org.verily.FSbeerselector
     centerElement: true
 - assertVisible:
     id: beer-description-5
+- tapOn:
+    id: recommendation-select-5
+- tapOn:
+    id: recommendation-add-selected
+- assertVisible: "Add these beers to your queue?"
+- tapOn: "Add 1 to queue"
+- scrollUntilVisible:
+    element:
+      id: recommendation-result-5
+    direction: DOWN
+    centerElement: true
+- assertVisible:
+    id: recommendation-result-5
+    text: "Added to queue"

@@ -22,6 +22,9 @@ extension AppModel {
             beers[4].brew_name = "Founders All Day IPA (CAN)"
             beers[2].brew_name = "Sierra Nevada Pale Ale (Draft)"; beers[2].brew_container = "16oz Draft"
         }
+        if let id = Self.argument("--preview-empty-description",in:arguments), let index = beers.firstIndex(where:{ $0.id == id }) {
+            beers[index].brew_description = ""
+        }
         var tasted: [Beer] = []
         // Pairs share a tasting date and ABVs repeat, with unknowns, so every sort order and tie is visible.
         let tastedFormat = DateFormatter(); tastedFormat.locale = Locale(identifier:"en_US_POSIX"); tastedFormat.dateFormat = "MM/dd/yyyy"
