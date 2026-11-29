@@ -61,7 +61,7 @@ struct RootView: View {
         .sheet(isPresented:$model.showRewards) { RewardsScreen().environmentObject(model) }
         .sheet(isPresented:$model.showQueue) { QueueScreen().environmentObject(model) }
         .sheet(isPresented:$model.showOperations) { OperationsScreen().environmentObject(model) }
-        .noticeAlert(.root,model:model)
+        .noticeAlert(.root,model:model,blocked:model.queuedDeletion != nil)
         .background(UntappdBrowser(url:$model.browserURL))
     }
     private var tabBar: some View {

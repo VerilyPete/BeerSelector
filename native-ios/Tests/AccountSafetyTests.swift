@@ -783,7 +783,7 @@ final class AccountSafetyTests: XCTestCase {
                 return try self.response(request)
             }
             if reward { await model.queueReward(Reward(id:"reward",type:"Old reward",redeemed:false)) }
-            else { await model.deleteQueueEntry(QueueEntry(id:"entry",name:"Old beer",date:"")) }
+            else { let entry = QueueEntry(id:"entry",name:"Old beer",date:""); model.queue = [entry]; await model.deleteQueueEntry(entry) }
             XCTAssertEqual(submissions,1)
             XCTAssertEqual(model.session?.memberId,"2")
             XCTAssertEqual(try credentials.load().0?.memberId,"2")
@@ -887,6 +887,30 @@ final class AccountSafetyTests: XCTestCase {
             defer { watch.cancel() }
             try await self.login(model)
             XCTAssertEqual(seenWithNewSession,[[]],"The new account never sees the old store's taplist or the old member's queue")
+        }
+    }
+    @MainActor func testAQueueRowChosenBeforeAnAccountSwitchIsNeverDeletedUnderTheNewAccount() async throws {
+        try await withModel { model,_,fixture,_ in
+            var deletes: [String] = []
+            fixture.handler = { request in
+                switch request.url!.path {
+                case "/memberQueues.php":
+                    return (200,Data(#"<h3 class="brewName">Old Beer<div class="brew_added_date">Nov 28, 2026 @ 04:44:28pm</div></h3><a href="deleteQueuedBrew.php?cid=42">Delete</a>"#.utf8))
+                case "/deleteQueuedBrew.php": deletes.append(request.url!.query ?? ""); return (200,Data())
+                default: return try self.response(request)
+                }
+            }
+            await model.refreshQueue()
+            let chosen = try XCTUnwrap(model.queue.first)
+            model.queuedDeletion = chosen
+            fixture.handler = { request in
+                if request.url!.path == "/deleteQueuedBrew.php" { deletes.append(request.url!.query ?? ""); return (200,Data()) }
+                return try self.response(request)
+            }
+            try await self.login(model)
+            XCTAssertNil(model.queuedDeletion,"The open confirmation closes when its row leaves the queue, so root notices are not held back")
+            await model.deleteQueueEntry(chosen)
+            XCTAssertEqual(deletes,[],"A row from the previous account's queue is never deleted under the new one")
         }
     }
     @MainActor func testQueueResponseAfterLogoutCannotRestoreQueue() async throws {

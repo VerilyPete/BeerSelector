@@ -10,7 +10,6 @@ struct BeerListScreen: View {
     private enum OpenCard: Hashable { case queued(String), listed(String) }
     @State private var expandedID: OpenCard?
     @State private var search = ""
-    @State private var deletion: QueueEntry?
     /// The list (searched, filtered, sorted) and, on the Beerfinder, the queued group above it (searched and filtered, in queue order).
     private var sections: (list: [Beer], queued: [QueuedFinderBeer]) {
         switch kind {
@@ -68,7 +67,7 @@ struct BeerListScreen: View {
                                 LazyVGrid(columns:columns,alignment:.leading,spacing:8) {
                                     ForEach(queued) { item in
                                         let key = OpenCard.queued(item.id)
-                                        BeerCard(beer:item.beer,expanded:expandedID == key,dateLabel:"Added",checkIn:false,queuePosition:item.position,queueEntry:item.entry,delete:{ deletion = $0 },toggle:{ withAnimation(reducedMotion ? nil : .easeInOut(duration:0.2)) { expandedID = expandedID == key ? nil : key } })
+                                        BeerCard(beer:item.beer,expanded:expandedID == key,dateLabel:"Added",checkIn:false,queuePosition:item.position,queueEntry:item.entry,delete:{ model.queuedDeletion = $0 },toggle:{ withAnimation(reducedMotion ? nil : .easeInOut(duration:0.2)) { expandedID = expandedID == key ? nil : key } })
                                     }
                                 }
                             }.accessibilityElement(children:.contain).accessibilityIdentifier("finder-queued-group")
@@ -104,10 +103,10 @@ struct BeerListScreen: View {
                 }.scrollBounceBehavior(.always).refreshable { await refreshList() }
             }.padding(.horizontal,18).padding(.top,8)
         }
-            .alert("Delete queued beer?",isPresented:Binding(get:{ deletion != nil },set:{ if !$0 { deletion = nil } })) {
-                if let entry = deletion { Button("Delete",role:.destructive) { Task { await model.deleteQueueEntry(entry) }; deletion = nil } }
-                Button("Cancel",role:.cancel) { deletion = nil }
-            } message: { Text(deletion?.name ?? "") }
+            .alert("Delete queued beer?",isPresented:Binding(get:{ model.queuedDeletion != nil },set:{ if !$0 { model.queuedDeletion = nil } })) {
+                if let entry = model.queuedDeletion { Button("Delete",role:.destructive) { Task { await model.deleteQueueEntry(entry) }; model.queuedDeletion = nil } }
+                Button("Cancel",role:.cancel) { model.queuedDeletion = nil }
+            } message: { Text(model.queuedDeletion?.name ?? "") }
             .task(id:search) { do { try await Task.sleep(for:.milliseconds(300)); filter.search = search; expandedID = nil } catch {} }
             .task {
                 #if DEBUG

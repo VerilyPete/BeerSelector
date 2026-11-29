@@ -103,7 +103,12 @@ final class AppModel: ObservableObject {
     }
     @Published var tastedBeers: [Beer] = []
     @Published var rewards: [Reward] = []
-    @Published var queue: [QueueEntry] = []
+    @Published var queue: [QueueEntry] = [] {
+        didSet { if let row = queuedDeletion, !queue.contains(where: { $0.id == row.id }) { queuedDeletion = nil } }
+    }
+    /// The Beerfinder's "Delete queued beer?" confirmation; root notices wait while it is open.
+    /// It closes by itself when its row leaves the queue (a refresh or an account switch).
+    @Published var queuedDeletion: QueueEntry?
     /// Beers Saucer accepted since the last successful queue read, before their rows appear, oldest first.
     @Published private(set) var acceptedQueueIDs: [String] = []
     var queueResolution: QueueResolution { QueueNames.resolve(queue:queue,taplist:allBeers) }
@@ -925,7 +930,9 @@ final class AppModel: ObservableObject {
         do { try db?.execute("DELETE FROM operation_queue"); try reload() } catch { self.error = error.localizedDescription }
     }
     func deleteQueueEntry(_ entry: QueueEntry) async {
-        guard !previewMode, let member = session, isMember, !busyIDs.contains(entry.id) else { return }
+        // Only a row in this account's current queue: a row chosen before an account
+        // switch or a refresh that dropped it is never sent under another session.
+        guard !previewMode, let member = session, isMember, !busyIDs.contains(entry.id), queue.contains(where: { $0.id == entry.id }) else { return }
         let token = epoch
         busyIDs.insert(entry.id); defer { if token == epoch { busyIDs.remove(entry.id) } }
         var url = URLComponents(url:api.configuration.endpoint("deleteQueuedBrew.php"),resolvingAgainstBaseURL:false)!

@@ -24,3 +24,18 @@ appId: org.verily.FSbeerselector
 - assertVisible:
     id: queued-beer-item-1
     text: "Collapsed"
+# Each card deletes its own row, and the trash button never opens or closes it.
+- tapOn:
+    id: queued-beer-item-4
+- assertVisible:
+    id: queued-beer-item-4
+    text: "Expanded"
+- tapOn:
+    id: queued-delete-q3
+- assertVisible: "Delete queued beer?"
+- assertVisible: "Weihenstephaner Hefeweissbier"
+- assertNotVisible: "Bell's Two Hearted"
+- tapOn: "Cancel"
+- assertVisible:
+    id: queued-beer-item-4
+    text: "Expanded"
