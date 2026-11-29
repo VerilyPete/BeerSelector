@@ -865,6 +865,19 @@ final class AccountSafetyTests: XCTestCase {
             XCTAssertTrue(model.queuedBeerIDs.isEmpty)
         }
     }
+    @MainActor func testNewAccountIsNeverPublishedWithThePreviousStoresTaplist() async throws {
+        try await withModel { model,db,fixture,_ in
+            try db.replaceBeers([Beer(id:"old-store",name:"Old store beer")]); try model.reload()
+            fixture.handler = { try self.response($0) }
+            var taplistsSeenWithNewSession: [[String]] = []
+            let watch = model.$session.sink { next in
+                if next?.memberId == "2" { taplistsSeenWithNewSession.append(model.allBeers.map(\.id)) }
+            }
+            defer { watch.cancel() }
+            try await self.login(model)
+            XCTAssertEqual(taplistsSeenWithNewSession,[[]],"An operation saved at the new store must not match a beer from the old one")
+        }
+    }
     @MainActor func testQueueResponseAfterLogoutCannotRestoreQueue() async throws {
         try await withModel { model,_,fixture,_ in
             fixture.handler = { request in

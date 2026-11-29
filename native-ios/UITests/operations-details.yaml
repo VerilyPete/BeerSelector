@@ -102,6 +102,21 @@ appId: org.verily.FSbeerselector
 - assertVisible:
     id: operation-item-on-tap
     text: "Expanded"
+- scrollUntilVisible:
+    element:
+      id: operation-item-failed
+    direction: UP
+    centerElement: true
+- assertVisible:
+    id: operation-item-failed
+    text: "Collapsed"
+- assertNotVisible:
+    id: operation-details-failed
+- scrollUntilVisible:
+    element:
+      id: operation-item-on-tap
+    direction: DOWN
+    centerElement: true
 - assertNotVisible:
     text: "Sierra Nevada Pale Ale"
     childOf:

@@ -29,6 +29,10 @@ appId: org.verily.FSbeerselector
       id: queue-details-q5
 - assertNotVisible:
     text: ".*· Can"
+- assertNotVisible:
+    text: "(?i)(.*· )?can"
+    childOf:
+      id: queue-details-q5
 - scrollUntilVisible:
     element:
       id: queue-item-q6

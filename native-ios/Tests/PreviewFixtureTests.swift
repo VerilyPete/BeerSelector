@@ -25,10 +25,8 @@ final class PreviewFixtureTests: XCTestCase {
 
     func testStyledQueueFixtureExcludesExactlyItsResolvedBeers() throws {
         let (finder,suggestions) = queueExclusions(try fixture(["--preview-queue-style"]))
-        for id in ["1","4"] {
-            XCTAssertTrue(finder.contains(id),id); XCTAssertTrue(suggestions.contains(id),id)
-        }
-        XCTAssertFalse(finder.contains("2")); XCTAssertFalse(suggestions.contains("2"),"q2's vintage name matches no taplist beer")
+        XCTAssertEqual(finder,["1","4"],"q2's vintage name matches no taplist beer")
+        XCTAssertEqual(suggestions,["1","4"])
     }
 
     func testEmptyQueueFixtureExcludesNothing() throws {

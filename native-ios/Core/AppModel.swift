@@ -703,7 +703,7 @@ final class AppModel: ObservableObject {
                     // Leave the persistent transition marker in place until a full
                     // login succeeds. Do not expose either member's state meanwhile.
                     epoch = UUID(); refreshing = false
-                    session = nil; cookies = [:]; tastedBeers = []; rewards = []; queue = []; acceptedQueueIDs = []; missedCredits = []
+                    session = nil; cookies = [:]; tastedBeers = []; allBeers = []; rewards = []; queue = []; acceptedQueueIDs = []; missedCredits = []
                     notice = nil; showSettings = true; showLogin = true
                     await endAccountActivities()
                     throw BeerError.storage("Account recovery could not finish. Please sign in again.")
@@ -711,7 +711,7 @@ final class AppModel: ObservableObject {
                 throw error
             }
             let committedEpoch = epoch
-            if session?.identity != next.identity { tastedBeers = [] }
+            if session?.identity != next.identity { tastedBeers = []; allBeers = [] }
             session = next; cookies = visitor ? [:] : values
             queue = []; acceptedQueueIDs = []; missedCredits = []
             let previousCleanup = accountCleanupTask
