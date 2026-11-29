@@ -348,7 +348,7 @@ final class NetworkTests: XCTestCase {
         model.session = MemberSession(memberId:"1",storeId:"1",storeName:"Fixture",sessionId:"fixture")
         let beer = Beer(id:"beer",name:"Last beer")
         let entry = QueueEntry(id:"123",name:beer.brew_name,date:"")
-        model.allBeers = [beer]; model.queue = [entry]; model.queueLoaded = true; model.queuedBeerIDs = [beer.id]
+        model.allBeers = [beer]; model.queue = [entry]; model.queueLoaded = true
         var activityQueues: [[QueueEntry]] = []
         model.activityUpdate = { _,queue in activityQueues.append(queue) }
         var paths: [String] = []

@@ -213,7 +213,8 @@ final class AccountSafetyTests: XCTestCase {
         try await withModel { model,db,fixture,_ in
             let beer = Beer(id:"new-store",name:"New store beer")
             try db.replaceBeers([beer]); try model.reload()
-            model.queuedBeerIDs = [beer.id]
+            model.queue = [QueueEntry(id:"1",name:beer.brew_name,date:"")]; model.queueLoaded = true
+            XCTAssertTrue(model.untasted.isEmpty)
             fixture.handler = { try self.response($0) }
             await model.refreshFinder()
             XCTAssertEqual(model.untasted.map(\.id),[beer.id])
@@ -272,7 +273,8 @@ final class AccountSafetyTests: XCTestCase {
     @MainActor func testMalformedQueuePreservesQueueFinderAndActivity() async throws {
         try await withModel { model,_,fixture,_ in
             let saved = QueueEntry(id:"1",name:"Saved",date:"")
-            model.queue = [saved]; model.queueLoaded = true; model.queuedBeerIDs = ["beer"]
+            model.allBeers = [Beer(id:"beer",name:"Saved")]; model.queue = [saved]; model.queueLoaded = true
+            XCTAssertEqual(model.queuedBeerIDs,["beer"])
             var activityUpdates = 0
             model.activityUpdate = { _,_ in activityUpdates += 1 }
             fixture.handler = { _ in (200,Data("<html>Service unavailable</html>".utf8)) }
@@ -843,6 +845,24 @@ final class AccountSafetyTests: XCTestCase {
             await old.value
             XCTAssertEqual(model.queue.map(\.id),["222"])
             XCTAssertFalse(model.loadingQueue)
+        }
+    }
+    @MainActor func testAccountSwitchForgetsAJustQueuedBeerWithNoMatchingRow() async throws {
+        try await withModel { model,db,fixture,_ in
+            let beer = Beer(id:"old-beer",name:"Old beer")
+            try db.replaceBeers([beer]); try model.reload()
+            fixture.handler = { request in
+                switch request.url!.path {
+                case "/addToQueue.php": return (200,Data())
+                case "/memberQueues.php": throw URLError(.networkConnectionLost)
+                default: return try self.response(request)
+                }
+            }
+            await model.checkIn(beer)
+            XCTAssertEqual(model.queuedBeerIDs,["old-beer"])
+            try await self.login(model)
+            XCTAssertEqual(model.session?.memberId,"2")
+            XCTAssertTrue(model.queuedBeerIDs.isEmpty)
         }
     }
     @MainActor func testQueueResponseAfterLogoutCannotRestoreQueue() async throws {

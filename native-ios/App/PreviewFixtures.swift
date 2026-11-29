@@ -29,10 +29,9 @@ extension AppModel {
                                              Reward(id:"r3",type:"Birthday Pint",redeemed:false)] : [])
             try db?.setPreference("all_beers_api_url","preview://taplist"); try db?.setPreference("my_beers_api_url","preview://member"); try db?.setPreference("is_visitor_mode",member ? "false" : "true")
         }
-        queue = member ? [QueueEntry(id:"q1",name:"Bell's Two Hearted (Draft)",date:"Sep 10, 2026")] : []
+        queue = member ? [QueueEntry(id:"q1",name:"Bell's Two Hearted",date:"Sep 10, 2026")] : []
         queueLoaded = true; queueError = nil; loadingQueue = false
         rewardsLoaded = true; rewardsError = nil; rewardsNotice = nil
-        queuedBeerIDs = member ? ["1"] : []
         try reload(); loading = false; showSettings = false
         if sessionFixture == "first-run" { session = nil }
         if arguments.contains("--preview-recommendations") {
@@ -62,9 +61,9 @@ extension AppModel {
         }
         if arguments.contains("--preview-queue-style") {
             queue = [
-                QueueEntry(id:"q1",name:"Bell's Two Hearted (Draft)",date:"Sep 12, 2026 · 12:51pm"),
+                QueueEntry(id:"q1",name:"Bell's Two Hearted",date:"Sep 12, 2026 · 12:51pm"),
                 QueueEntry(id:"q2",name:"Firestone Walker Parabola (2026) (BTL)",date:"Sep 12, 2026 · 12:52pm"),
-                QueueEntry(id:"q3",name:"Weihenstephaner Hefeweissbier (Draft)",date:"Sep 12, 2026 · 12:53pm")
+                QueueEntry(id:"q3",name:"Weihenstephaner Hefeweissbier",date:"Sep 12, 2026 · 12:53pm")
             ]
         }
         if let index = arguments.firstIndex(of:"--preview-queue-state"), arguments.indices.contains(index+1) {

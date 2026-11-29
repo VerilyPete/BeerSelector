@@ -12,6 +12,30 @@ final class PreviewFixtureTests: XCTestCase {
         return model
     }
 
+    private func queueExclusions(_ model: AppModel) -> (finder: Set<String>, suggestions: Set<String>) {
+        let taplist = Set(model.allBeers.map(\.id))
+        return (taplist.subtracting(model.untasted.map(\.id)),model.recommendationExcludedIDs.intersection(taplist))
+    }
+
+    func testDefaultMemberFixtureQueuesOnlyBellsTwoHearted() throws {
+        let model = try fixture([])
+        XCTAssertEqual(queueExclusions(model).finder,["1"])
+        XCTAssertEqual(queueExclusions(model).suggestions,["1"])
+    }
+
+    func testStyledQueueFixtureExcludesExactlyItsResolvedBeers() throws {
+        let (finder,suggestions) = queueExclusions(try fixture(["--preview-queue-style"]))
+        for id in ["1","4"] {
+            XCTAssertTrue(finder.contains(id),id); XCTAssertTrue(suggestions.contains(id),id)
+        }
+        XCTAssertFalse(finder.contains("2")); XCTAssertFalse(suggestions.contains("2"),"q2's vintage name matches no taplist beer")
+    }
+
+    func testEmptyQueueFixtureExcludesNothing() throws {
+        let (finder,suggestions) = queueExclusions(try fixture(["--preview-queue-state","empty"]))
+        XCTAssertEqual(finder,[]); XCTAssertEqual(suggestions,[])
+    }
+
     func testSuggestionModeFlagForcesEachMode() throws {
         let cases: [(String,SuggestionMode)] = [
             ("apple-intelligence",.appleIntelligence), ("local-matching",.localMatching), ("off",.off),

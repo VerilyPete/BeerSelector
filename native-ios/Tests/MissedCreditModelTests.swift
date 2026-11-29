@@ -6,6 +6,10 @@ final class MissedCreditModelTests: XCTestCase {
         var queue: [(id: String, name: String, date: String)] = []
         var tasted: [String] = []
         var deleted: [String] = []
+        var adds = 0
+        var failQueueReads = false
+        /// The row Saucer shows after an add; nil while Saucer lags.
+        var addedRow: (id: String, name: String, date: String)?
     }
     private func at(_ month: Int, _ day: Int, _ hour: Int) -> Date {
         Calendar.current.date(from:DateComponents(year:2026,month:month,day:day,hour:hour))!
@@ -19,12 +23,17 @@ final class MissedCreditModelTests: XCTestCase {
         fixture.handler = { request in
             switch request.url!.path {
             case "/memberQueues.php":
+                if upstream.failQueueReads { throw URLError(.networkConnectionLost) }
                 guard !upstream.queue.isEmpty else { return (200,Data("<p>No beers currently in your queue.</p>".utf8)) }
                 let rows = upstream.queue.map { #"<h3 class="brewName">\#($0.name)<div class="brew_added_date">\#($0.date)</div></h3><a href="deleteQueuedBrew.php?cid=\#($0.id)">Delete</a>"# }
                 return (200,Data(rows.joined().utf8))
             case "/deleteQueuedBrew.php":
                 let id = URLComponents(url:request.url!,resolvingAgainstBaseURL:false)?.queryItems?.first { $0.name == "cid" }?.value ?? ""
                 upstream.deleted.append(id); upstream.queue.removeAll { $0.id == id }
+                return (200,Data())
+            case "/addToQueue.php":
+                upstream.adds += 1
+                if let row = upstream.addedRow { upstream.queue.insert(row,at:0) }
                 return (200,Data())
             case "/bk-store-json.php": return (200,Data("[]".utf8))
             case "/bk-member-json.php":
@@ -49,6 +58,136 @@ final class MissedCreditModelTests: XCTestCase {
         try db.setPreference("my_beers_api_url","https://fsbs.beerknurd.com/bk-member-json.php?uid=1")
         defer { fixture.handler = nil; try? credentials.clear(); try? FileManager.default.removeItem(at:folder) }
         try await body(model,db,upstream)
+    }
+
+    // MARK: Resolving queue rows to taplist beers by exact name
+
+    @MainActor private func taplistIDs(_ model: AppModel) -> Set<String> { Set(model.allBeers.map(\.id)) }
+    @MainActor private func hiddenFromFinder(_ model: AppModel) -> Set<String> { taplistIDs(model).subtracting(model.untasted.map(\.id)) }
+    @MainActor private func excludedFromSuggestions(_ model: AppModel) -> Set<String> { model.recommendationExcludedIDs.intersection(taplistIDs(model)) }
+
+    @MainActor func testQueuedBeerWithNestedNamesHidesOnlyThatBeer() async throws {
+        try await withModel { model,_,upstream in
+            model.allBeers = [Beer(id:"d1",name:"Duvel"),Beer(id:"d2",name:"Duvel 666"),Beer(id:"d3",name:"Duvel 666 (BTL)"),Beer(id:"d4",name:"Duvel (BTL)")]
+            upstream.queue = [("1","Duvel 666 (BTL)","Nov 28, 2026 @ 04:44:28pm")]
+            await model.refreshQueue()
+            XCTAssertEqual(self.hiddenFromFinder(model),["d3"])
+            XCTAssertEqual(self.excludedFromSuggestions(model),["d3"])
+        }
+    }
+    @MainActor func testQueueNameThatDiffersOnlyInCaseHidesItsBeer() async throws {
+        try await withModel { model,_,upstream in
+            model.allBeers = [Beer(id:"1",name:"Bell's Two Hearted"),Beer(id:"2",name:"Lone Star Lager")]
+            upstream.queue = [("1","  bell's TWO hearted ","Nov 28, 2026 @ 04:44:28pm")]
+            await model.refreshQueue()
+            XCTAssertEqual(self.hiddenFromFinder(model),["1"])
+            XCTAssertEqual(self.excludedFromSuggestions(model),["1"])
+        }
+    }
+    @MainActor func testPaddedCopyOfAnExactNameStillHidesItsBeer() async throws {
+        try await withModel { model,_,upstream in
+            model.allBeers = [Beer(id:"1",name:"Bell's Two Hearted")]
+            upstream.queue = [("1","   Bell's Two Hearted   ","Nov 28, 2026 @ 04:44:28pm")]
+            await model.refreshQueue()
+            XCTAssertEqual(self.hiddenFromFinder(model),["1"])
+        }
+    }
+    @MainActor func testWebsiteQueuedBeerWithAUniqueNameStaysHidden() async throws {
+        try await withModel { model,_,upstream in
+            model.allBeers = [Beer(id:"1",name:"Altstadt Peach Radler"),Beer(id:"2",name:"Clausthaler Classic N/A (BTL)")]
+            upstream.queue = [("2678056","Clausthaler Classic N/A (BTL)","Nov 28, 2026 @ 04:44:28pm")]
+            await model.refreshQueue()
+            XCTAssertEqual(self.hiddenFromFinder(model),["2"])
+            XCTAssertEqual(model.queuedBeerIDs,["2"])
+        }
+    }
+    @MainActor func testNameSharedByTwoTaplistBeersResolvesToNeither() async throws {
+        try await withModel { model,_,upstream in
+            model.allBeers = [Beer(id:"a",name:"Piraat"),Beer(id:"b",name:"piraat "),Beer(id:"c",name:"Piraat (BTL)")]
+            upstream.queue = [("1","Piraat","Nov 28, 2026 @ 04:44:28pm")]
+            await model.refreshQueue()
+            XCTAssertEqual(self.hiddenFromFinder(model),[])
+            XCTAssertEqual(self.excludedFromSuggestions(model),[])
+            let resolution = QueueNames.resolve(queue:model.queue,taplist:model.allBeers)
+            XCTAssertNil(resolution.beer(for:"1"))
+            XCTAssertEqual(resolution.ids,[])
+        }
+    }
+    @MainActor func testTaplistChangeAloneReresolvesTheQueueWithoutANewRead() async throws {
+        try await withModel { model,_,upstream in
+            upstream.queue = [("1","Late Arrival","Nov 28, 2026 @ 04:44:28pm")]
+            await model.refreshQueue()
+            let validation = model.recommendationSnapshot.queueValidation
+            XCTAssertNotNil(validation)
+            model.allBeers = [Beer(id:"late",name:"Late Arrival"),Beer(id:"other",name:"Other")]
+            XCTAssertEqual(self.hiddenFromFinder(model),["late"],"A row read before its beer loads hides it once the taplist arrives")
+            model.allBeers.append(Beer(id:"twin",name:"Late Arrival"))
+            XCTAssertEqual(self.hiddenFromFinder(model),[],"A second beer with the same name makes the row ambiguous")
+            XCTAssertEqual(model.recommendationSnapshot.queueValidation,validation,"Only a queue read certifies queue freshness")
+        }
+    }
+    @MainActor func testAmbiguousRowAfterACheckInHidesNeitherBeer() async throws {
+        try await withModel { model,db,upstream in
+            let a = Beer(id:"a",name:"Piraat"), b = Beer(id:"b",name:"Piraat")
+            try db.replaceBeers([a,b]); try model.reload()
+            upstream.addedRow = ("9001","Piraat","Nov 28, 2026 @ 04:44:28pm")
+            await model.checkIn(a)
+            XCTAssertEqual(upstream.adds,1)
+            XCTAssertEqual(model.queue.map(\.id),["9001"])
+            XCTAssertEqual(self.hiddenFromFinder(model),[],"The fresh read clears the acceptance and the shared name resolves to neither beer")
+            XCTAssertEqual(self.excludedFromSuggestions(model),[])
+        }
+    }
+    @MainActor func testJustQueuedBeerStaysHiddenUntilTheNextSuccessfulRead() async throws {
+        try await withModel { model,db,upstream in
+            let beer = Beer(id:"a",name:"Altstadt Peach Radler")
+            try db.replaceBeers([beer,Beer(id:"b",name:"Other")]); try model.reload()
+            upstream.failQueueReads = true
+            await model.checkIn(beer)
+            XCTAssertEqual(upstream.adds,1)
+            XCTAssertEqual(self.hiddenFromFinder(model),["a"],"A successful add hides the beer at once")
+            await model.refreshQueue()
+            XCTAssertEqual(self.hiddenFromFinder(model),["a"],"A failed read keeps it hidden")
+            upstream.failQueueReads = false
+            await model.refreshQueue()
+            XCTAssertEqual(self.hiddenFromFinder(model),[],"The next successful read replaces it, as today")
+        }
+    }
+    @MainActor func testEnteringAMockSessionForgetsTheRealAccountsJustQueuedBeer() async throws {
+        try await withModel { model,db,upstream in
+            let beer = Beer(id:"real-beer",name:"Real Beer")
+            try db.replaceBeers([beer]); try model.reload()
+            upstream.failQueueReads = true
+            await model.checkIn(beer)
+            XCTAssertTrue(model.queuedBeerIDs.contains("real-beer"))
+            try model.loadPreviewFixtures(arguments:["--preview-fixtures"])
+            XCTAssertFalse(model.queuedBeerIDs.contains("real-beer"))
+            XCTAssertEqual(self.hiddenFromFinder(model),["1"])
+        }
+    }
+    @MainActor func testEveryIdenticalReadAdvancesFreshnessAndReachesTheLogAndActivity() async throws {
+        try await withModel { model,db,upstream in
+            model.allBeers = [Beer(id:"1",name:"Bell's Two Hearted")]
+            upstream.queue = [("7","Not On Tap","Nov 28, 2026 @ 04:44:28pm")]
+            var activity: [[QueueEntry]] = []
+            model.activityUpdate = { _,queue in activity.append(queue) }
+            await model.refreshQueue()
+            let first = model.recommendationSnapshot.queueValidation
+            await model.refreshQueue()
+            let second = model.recommendationSnapshot.queueValidation
+            XCTAssertNotNil(first); XCTAssertNotNil(second); XCTAssertNotEqual(first,second)
+            XCTAssertEqual(try db.creditLog(account:try XCTUnwrap(model.recommendationAccount)).map(\.id),["7"])
+            XCTAssertEqual(activity.map { $0.map(\.id) },[["7"],["7"]])
+        }
+    }
+    @MainActor func testFailedCheckInStaysInTheFinderAndOutOfSuggestions() async throws {
+        try await withModel { model,db,_ in
+            try db.replaceBeers([Beer(id:"a",name:"Needs Review")]); try model.reload()
+            try db.enqueue(type:"CHECK_IN_BEER",payload:["beerId":"a","beerName":"Needs Review","memberId":"1","storeId":"1","storeName":"Fixture"])
+            try db.execute("UPDATE operation_queue SET status='failed'"); try model.reload()
+            XCTAssertEqual(model.untasted.map(\.id),["a"])
+            XCTAssertEqual(self.excludedFromSuggestions(model),["a"])
+        }
     }
 
     @MainActor func testBeerLeftInTheQueueOvernightIsReportedEvenAfterSaucerDropsIt() async throws {
