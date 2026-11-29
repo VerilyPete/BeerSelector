@@ -712,8 +712,8 @@ final class AppModel: ObservableObject {
             }
             let committedEpoch = epoch
             if session?.identity != next.identity { tastedBeers = []; allBeers = [] }
-            session = next; cookies = visitor ? [:] : values
             queue = []; acceptedQueueIDs = []; missedCredits = []
+            session = next; cookies = visitor ? [:] : values
             let previousCleanup = accountCleanupTask
             let cleanup = Task { @MainActor () -> [String] in
                 if let previousCleanup { _ = await previousCleanup.value }

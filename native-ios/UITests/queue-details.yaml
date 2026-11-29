@@ -29,7 +29,7 @@ appId: org.verily.FSbeerselector
     childOf:
       id: queue-details-q1
 - assertVisible:
-    text: "Added: .*"
+    text: 'Added: [A-Z][a-z]{2} [0-9]{1,2}, [0-9]{4}'
     childOf:
       id: queue-details-q1
 - assertVisible:

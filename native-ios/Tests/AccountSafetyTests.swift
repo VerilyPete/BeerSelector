@@ -865,17 +865,28 @@ final class AccountSafetyTests: XCTestCase {
             XCTAssertTrue(model.queuedBeerIDs.isEmpty)
         }
     }
-    @MainActor func testNewAccountIsNeverPublishedWithThePreviousStoresTaplist() async throws {
+    @MainActor func testNewAccountIsNeverPublishedWithThePreviousAccountsTaplistOrQueue() async throws {
         try await withModel { model,db,fixture,_ in
-            try db.replaceBeers([Beer(id:"old-store",name:"Old store beer")]); try model.reload()
+            let old = Beer(id:"old-store",name:"Old store beer")
+            try db.replaceBeers([old]); try model.reload()
+            fixture.handler = { request in
+                switch request.url!.path {
+                case "/addToQueue.php": return (200,Data())
+                case "/memberQueues.php": throw URLError(.networkConnectionLost)
+                default: return try self.response(request)
+                }
+            }
+            await model.checkIn(old)
+            model.queue = [QueueEntry(id:"9",name:"Old member's row",date:"")]
+            XCTAssertEqual(model.queuedBeerIDs,["old-store"])
             fixture.handler = { try self.response($0) }
-            var taplistsSeenWithNewSession: [[String]] = []
+            var seenWithNewSession: [[String]] = []
             let watch = model.$session.sink { next in
-                if next?.memberId == "2" { taplistsSeenWithNewSession.append(model.allBeers.map(\.id)) }
+                if next?.memberId == "2" { seenWithNewSession.append(model.allBeers.map(\.id) + model.queue.map(\.id) + model.queuedBeerIDs.sorted()) }
             }
             defer { watch.cancel() }
             try await self.login(model)
-            XCTAssertEqual(taplistsSeenWithNewSession,[[]],"An operation saved at the new store must not match a beer from the old one")
+            XCTAssertEqual(seenWithNewSession,[[]],"The new account never sees the old store's taplist or the old member's queue")
         }
     }
     @MainActor func testQueueResponseAfterLogoutCannotRestoreQueue() async throws {

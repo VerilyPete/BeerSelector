@@ -183,6 +183,7 @@ final class MissedCreditModelTests: XCTestCase {
             model.activityUpdate = { _,queue in activity.append(queue) }
             await model.refreshQueue()
             let first = model.recommendationSnapshot.queueValidation
+            try db.forgetCreditLog()
             await model.refreshQueue()
             let second = model.recommendationSnapshot.queueValidation
             XCTAssertNotNil(first); XCTAssertNotNil(second); XCTAssertNotEqual(first,second)

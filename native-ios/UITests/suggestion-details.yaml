@@ -27,7 +27,7 @@ appId: org.verily.FSbeerselector
 - assertVisible:
     id: recommendation-expanded-5
 - assertVisible:
-    text: "Added: .*"
+    text: 'Added: [A-Z][a-z]{2} [0-9]{1,2}, [0-9]{4}'
     childOf:
       id: recommendation-expanded-5
 - assertVisible:
