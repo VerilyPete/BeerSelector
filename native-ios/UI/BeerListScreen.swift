@@ -105,7 +105,7 @@ struct BeerListScreen: View {
         }
             // Only the Beerfinder presents it; All Beers and Tasted stay mounted alongside.
             .alert("Delete queued beer?",isPresented:Binding(get:{ kind == .finder && model.queuedDeletion != nil },set:{ if !$0 { model.cancelQueueDeletion() } })) {
-                Button("Delete",role:.destructive) { Task { await model.confirmQueueDeletion() } }
+                Button("Delete",role:.destructive) { model.confirmQueueDeletion() }
                 Button("Cancel",role:.cancel) { model.cancelQueueDeletion() }
             } message: { Text(model.queuedDeletion?.name ?? "") }
             .task(id:search) { do { try await Task.sleep(for:.milliseconds(300)); filter.search = search; expandedID = nil } catch {} }

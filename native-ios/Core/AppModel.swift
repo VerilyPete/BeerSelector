@@ -111,11 +111,13 @@ final class AppModel: ObservableObject {
     @Published private(set) var queuedDeletion: QueueEntry?
     func requestQueueDeletion(_ entry: QueueEntry) { queuedDeletion = entry }
     func cancelQueueDeletion() { queuedDeletion = nil }
-    /// Deletes the row the open confirmation names, if it is still open.
-    func confirmQueueDeletion() async {
-        guard let entry = queuedDeletion else { return }
+    /// Starts deleting the row the open confirmation names. It takes the row and the account
+    /// at once, because SwiftUI dismisses the alert (and cancels it) right after Delete's action.
+    @discardableResult func confirmQueueDeletion() -> Task<Void,Never>? {
+        guard let entry = queuedDeletion else { return nil }
         queuedDeletion = nil
-        await deleteQueueEntry(entry)
+        let token = epoch
+        return Task { await deleteQueueEntry(entry,during:token) }
     }
     /// Beers Saucer accepted since the last successful queue read, before their rows appear, oldest first.
     @Published private(set) var acceptedQueueIDs: [String] = []
@@ -937,10 +939,12 @@ final class AppModel: ObservableObject {
         guard !processing else { return }
         do { try db?.execute("DELETE FROM operation_queue"); try reload() } catch { self.error = error.localizedDescription }
     }
-    func deleteQueueEntry(_ entry: QueueEntry) async {
+    /// `during` is the account the delete was confirmed under; nothing is sent once it has changed.
+    func deleteQueueEntry(_ entry: QueueEntry, during expected: UUID? = nil) async {
         // Only a row in this account's current queue: a row chosen before an account
         // switch or a refresh that dropped it is never sent under another session.
-        guard !previewMode, let member = session, isMember, !busyIDs.contains(entry.id), queue.contains(where: { $0.id == entry.id }) else { return }
+        guard expected.map({ $0 == epoch }) ?? true,
+              !previewMode, let member = session, isMember, !busyIDs.contains(entry.id), queue.contains(where: { $0.id == entry.id }) else { return }
         let token = epoch
         busyIDs.insert(entry.id); defer { if token == epoch { busyIDs.remove(entry.id) } }
         var url = URLComponents(url:api.configuration.endpoint("deleteQueuedBrew.php"),resolvingAgainstBaseURL:false)!

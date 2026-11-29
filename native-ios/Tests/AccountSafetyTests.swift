@@ -929,8 +929,29 @@ final class AccountSafetyTests: XCTestCase {
             try await self.login(model)
             XCTAssertEqual(model.queue.map(\.id),["42"],"The new account's queue has a row with the same cid")
             XCTAssertNil(model.queuedDeletion,"Switching accounts closes the old confirmation")
-            await model.confirmQueueDeletion()
+            await model.confirmQueueDeletion()?.value
             XCTAssertEqual(deletes,[],"Confirming the old account's choice sends nothing under the new session")
+        }
+    }
+    @MainActor func testConfirmingDeleteSendsTheRowEvenThoughTheAlertThenCancels() async throws {
+        try await withModel { model,_,fixture,_ in
+            var deletes: [String] = []
+            fixture.handler = { request in
+                switch request.url!.path {
+                case "/memberQueues.php":
+                    return (200,Data((deletes.isEmpty ? #"<h3 class="brewName">Chosen<div class="brew_added_date">Nov 28, 2026 @ 04:44:28pm</div></h3><a href="deleteQueuedBrew.php?cid=42">Delete</a>"# : "<p>No beers currently in your queue.</p>").utf8))
+                case "/deleteQueuedBrew.php": deletes.append(request.url!.query ?? ""); return (200,Data())
+                default: return try self.response(request)
+                }
+            }
+            await model.refreshQueue()
+            model.requestQueueDeletion(try XCTUnwrap(model.queue.first))
+            // SwiftUI runs the Delete action, then dismisses the alert, which writes false to its binding.
+            let deletion = model.confirmQueueDeletion()
+            model.cancelQueueDeletion()
+            await deletion?.value
+            XCTAssertEqual(deletes,["cid=42"])
+            XCTAssertEqual(model.queue,[])
         }
     }
     @MainActor func testQueueResponseAfterLogoutCannotRestoreQueue() async throws {
