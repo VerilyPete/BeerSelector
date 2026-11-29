@@ -1,0 +1,47 @@
+# Launch on an isolated simulator with --preview-fixtures --preview-queue-style
+# --preview-queue-packaged --preview-screen queue. The flag renames beer 5 to
+# "Founders All Day IPA (CAN)" (container Can) and beer 3 to
+# "Sierra Nevada Pale Ale (Draft)" (container 16oz Draft), with rows q5 and q6.
+# A row's tag hides the full container only when they say the same thing.
+appId: org.verily.FSbeerselector
+---
+- scrollUntilVisible:
+    element:
+      id: queue-item-q5
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: queue-item-q5
+- assertVisible:
+    id: queue-details-q5
+- assertVisible:
+    id: beer-description-5
+- assertVisible:
+    text: "CAN"
+    childOf:
+      id: queue-card-q5
+- assertVisible:
+    text: "Session IPA"
+    childOf:
+      id: queue-details-q5
+- assertNotVisible:
+    text: ".*· Can"
+- scrollUntilVisible:
+    element:
+      id: queue-item-q6
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: queue-item-q6
+- assertVisible:
+    id: queue-details-q6
+- assertNotVisible:
+    id: queue-details-q5
+- assertVisible:
+    text: "DRAFT"
+    childOf:
+      id: queue-card-q6
+- assertVisible:
+    text: "American Pale Ale · 16oz Draft"
+    childOf:
+      id: queue-details-q6

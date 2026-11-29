@@ -1,0 +1,87 @@
+# Launch on an isolated simulator with --preview-fixtures --preview-queue-style --preview-screen queue.
+# A queue row that resolves to exactly one taplist beer opens in place to show
+# that beer's details, one row at a time. q1 and q4 are two rows for the same
+# beer, so the open row follows the row, not the beer. q2 names no taplist beer.
+appId: org.verily.FSbeerselector
+---
+- assertVisible:
+    id: queue-item-q1
+- assertNotVisible:
+    id: queue-details-q1
+- tapOn:
+    id: queue-item-q1
+- assertVisible:
+    id: queue-details-q1
+- assertVisible:
+    text: "Bell's Brewery"
+    childOf:
+      id: queue-details-q1
+- assertVisible:
+    text: "American IPA · Draft"
+    childOf:
+      id: queue-details-q1
+- assertVisible:
+    text: "7% ABV"
+    childOf:
+      id: queue-details-q1
+- assertVisible:
+    text: "Added: .*"
+    childOf:
+      id: queue-details-q1
+- assertVisible:
+    id: beer-description-1
+- assertVisible:
+    id: untappd-1
+- assertNotVisible:
+    id: check-in-1
+- tapOn:
+    id: queue-item-q3
+- assertVisible:
+    id: queue-details-q3
+- assertVisible:
+    id: beer-description-4
+- assertNotVisible:
+    id: queue-details-q1
+- assertVisible:
+    text: "Details unavailable"
+    childOf:
+      id: queue-card-q2
+- assertNotVisible:
+    id: queue-item-q2
+- scrollUntilVisible:
+    element:
+      id: queue-delete-q1
+    direction: UP
+    centerElement: true
+- tapOn:
+    id: queue-delete-q1
+- assertVisible: "Delete queued beer?"
+- tapOn: "Cancel"
+- assertNotVisible:
+    id: queue-details-q1
+- assertVisible:
+    id: queue-details-q3
+- scrollUntilVisible:
+    element:
+      id: queue-item-q4
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: queue-item-q4
+- assertVisible:
+    id: queue-details-q4
+- assertNotVisible:
+    id: queue-details-q1
+- assertNotVisible:
+    id: queue-details-q3
+- scrollUntilVisible:
+    element:
+      id: queue-item-q1
+    direction: UP
+    centerElement: true
+- tapOn:
+    id: queue-item-q1
+- assertVisible:
+    id: queue-details-q1
+- assertNotVisible:
+    id: queue-details-q4

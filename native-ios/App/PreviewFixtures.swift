@@ -17,6 +17,11 @@ extension AppModel {
         for (index,e) in examples.enumerated() {
             var b = Beer(id:String(index+1),name:e.0); b.brewer = e.1; b.brew_style = e.2; b.brew_container = e.3; b.abv = e.4 > 0 ? e.4 : nil; b.brewer_loc = "United States"; b.added_date = String(Int(Date().timeIntervalSince1970) - [0,1,3,6,6,40,2][index] * 86_400); b.brew_description = "A distinctive beer selected for the Flying Saucer taplist. Explore its aroma, character, and finish."; b.container_type = b.inferredContainer; beers.append(b)
         }
+        if arguments.contains("--preview-queue-packaged") {
+            // Packaging stays in the taplist name; the queue row's tag repeats it.
+            beers[4].brew_name = "Founders All Day IPA (CAN)"
+            beers[2].brew_name = "Sierra Nevada Pale Ale (Draft)"; beers[2].brew_container = "16oz Draft"
+        }
         var tasted: [Beer] = []
         // Pairs share a tasting date and ABVs repeat, with unknowns, so every sort order and tie is visible.
         let tastedFormat = DateFormatter(); tastedFormat.locale = Locale(identifier:"en_US_POSIX"); tastedFormat.dateFormat = "MM/dd/yyyy"
@@ -63,8 +68,13 @@ extension AppModel {
             queue = [
                 QueueEntry(id:"q1",name:"Bell's Two Hearted",date:"Sep 12, 2026 · 12:51pm"),
                 QueueEntry(id:"q2",name:"Firestone Walker Parabola (2026) (BTL)",date:"Sep 12, 2026 · 12:52pm"),
-                QueueEntry(id:"q3",name:"Weihenstephaner Hefeweissbier",date:"Sep 12, 2026 · 12:53pm")
+                QueueEntry(id:"q3",name:"Weihenstephaner Hefeweissbier",date:"Sep 12, 2026 · 12:53pm"),
+                QueueEntry(id:"q4",name:"Bell's Two Hearted",date:"Sep 12, 2026 · 12:54pm")
             ]
+            if arguments.contains("--preview-queue-packaged") {
+                queue += [QueueEntry(id:"q5",name:"Founders All Day IPA (CAN)",date:"Sep 12, 2026 · 12:55pm"),
+                          QueueEntry(id:"q6",name:"Sierra Nevada Pale Ale (Draft)",date:"Sep 12, 2026 · 12:56pm")]
+            }
         }
         if let index = arguments.firstIndex(of:"--preview-queue-state"), arguments.indices.contains(index+1) {
             switch arguments[index+1] {
