@@ -68,11 +68,11 @@ struct BeerListScreen: View {
                                         BeerCard(beer:item.beer,expanded:expandedID == key,dateLabel:"Added",checkIn:false,queuePosition:item.position,toggle:{ withAnimation(reducedMotion ? nil : .easeInOut(duration:0.2)) { expandedID = expandedID == key ? nil : key } })
                                     }
                                 }
-                                if !filtered.isEmpty {
-                                    Text("TO DISCOVER").font(Robo.mono(10)).tracking(1.4).foregroundStyle(Robo.steel)
-                                        .frame(maxWidth:.infinity,alignment:.leading).padding(.top,8).accessibilityAddTraits(.isHeader)
-                                }
                             }.accessibilityElement(children:.contain).accessibilityIdentifier("finder-queued-group")
+                            if !filtered.isEmpty {
+                                Text("TO DISCOVER").font(Robo.mono(10)).tracking(1.4).foregroundStyle(Robo.steel)
+                                    .frame(maxWidth:.infinity,alignment:.leading).padding(.top,8).accessibilityAddTraits(.isHeader)
+                            }
                         }
                         if filtered.isEmpty && queued.isEmpty && refreshing {
                             ProgressView("Refreshing beers…").tint(Robo.cyan).font(Robo.mono())

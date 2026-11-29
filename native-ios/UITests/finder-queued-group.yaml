@@ -27,6 +27,12 @@ appId: org.verily.FSbeerselector
     id: beer-item-2
     below:
       id: queued-beer-item-4
+# The list's heading introduces the list, not the end of the group.
+- assertVisible: "TO DISCOVER"
+- assertNotVisible:
+    text: "TO DISCOVER"
+    childOf:
+      id: finder-queued-group
 # Not also in the list below. (beer-item-1 alone would also match Home's hidden New on Tap row.)
 - assertNotVisible:
     id: beer-name-1
