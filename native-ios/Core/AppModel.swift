@@ -103,7 +103,22 @@ final class AppModel: ObservableObject {
     }
     @Published var tastedBeers: [Beer] = []
     @Published var rewards: [Reward] = []
-    @Published var queue: [QueueEntry] = []
+    @Published var queue: [QueueEntry] = [] {
+        didSet { if let row = queuedDeletion, !queue.contains(where: { $0.id == row.id }) { queuedDeletion = nil } }
+    }
+    /// The Beerfinder's "Delete queued beer?" confirmation; root notices wait while it is open.
+    /// It closes by itself when its row leaves the queue or the account changes.
+    @Published private(set) var queuedDeletion: QueueEntry?
+    func requestQueueDeletion(_ entry: QueueEntry) { queuedDeletion = entry }
+    func cancelQueueDeletion() { queuedDeletion = nil }
+    /// Starts deleting the row the open confirmation names. It takes the row and the account
+    /// at once, because SwiftUI dismisses the alert (and cancels it) right after Delete's action.
+    @discardableResult func confirmQueueDeletion() -> Task<Void,Never>? {
+        guard let entry = queuedDeletion else { return nil }
+        queuedDeletion = nil
+        let token = epoch
+        return Task { await deleteQueueEntry(entry,during:token) }
+    }
     /// Beers Saucer accepted since the last successful queue read, before their rows appear, oldest first.
     @Published private(set) var acceptedQueueIDs: [String] = []
     var queueResolution: QueueResolution { QueueNames.resolve(queue:queue,taplist:allBeers) }
@@ -119,7 +134,7 @@ final class AppModel: ObservableObject {
     private func queuedFinderBeers(_ resolution: QueueResolution) -> [QueuedFinderBeer] {
         guard isMember else { return [] }
         let rows = queue.enumerated().compactMap { index, entry in
-            resolution.beer(for:entry.id).map { QueuedFinderBeer(id:$0.id,position:String(format:"%02d",index + 1),beer:$0) }
+            resolution.beer(for:entry.id).map { QueuedFinderBeer(id:$0.id,position:String(format:"%02d",index + 1),beer:$0,entry:entry) }
         }
         let listed = Set(rows.map(\.beer.id))
         let accepted = acceptedQueueIDs.reversed().filter { !listed.contains($0) }
@@ -924,8 +939,12 @@ final class AppModel: ObservableObject {
         guard !processing else { return }
         do { try db?.execute("DELETE FROM operation_queue"); try reload() } catch { self.error = error.localizedDescription }
     }
-    func deleteQueueEntry(_ entry: QueueEntry) async {
-        guard !previewMode, let member = session, isMember, !busyIDs.contains(entry.id) else { return }
+    /// `during` is the account the delete was confirmed under; nothing is sent once it has changed.
+    func deleteQueueEntry(_ entry: QueueEntry, during expected: UUID? = nil) async {
+        // Only a row in this account's current queue: a row chosen before an account
+        // switch or a refresh that dropped it is never sent under another session.
+        guard expected.map({ $0 == epoch }) ?? true,
+              !previewMode, let member = session, isMember, !busyIDs.contains(entry.id), queue.contains(where: { $0.id == entry.id }) else { return }
         let token = epoch
         busyIDs.insert(entry.id); defer { if token == epoch { busyIDs.remove(entry.id) } }
         var url = URLComponents(url:api.configuration.endpoint("deleteQueuedBrew.php"),resolvingAgainstBaseURL:false)!

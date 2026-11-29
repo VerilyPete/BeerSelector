@@ -25,6 +25,8 @@ struct QueuedFinderBeer: Identifiable, Equatable {
     let id: String
     let position: String
     let beer: Beer
+    /// The Saucer row whose position the card shows, which Delete removes; nil while the beer is NEW.
+    var entry: QueueEntry? = nil
 }
 enum QueueNames {
     /// Unicode case folding, so "Weißbier" and "WEISSBIER" are one name.

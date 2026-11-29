@@ -145,6 +145,7 @@ final class UsageTriggerTests: XCTestCase {
     @MainActor func testADeletedQueueEntryCountsOnceWhenAccepted() async throws {
         try await withModel { c in
             c.fixture.handler = { try self.response($0) }
+            c.model.queue = [QueueEntry(id:"7",name:"Beer",date:"")]
             await c.model.deleteQueueEntry(QueueEntry(id:"7",name:"Beer",date:""))
             XCTAssertEqual(c.usage.events,[.queueEntryDeleted])
         }
@@ -153,6 +154,7 @@ final class UsageTriggerTests: XCTestCase {
     @MainActor func testAQueueDeletionThatFailsOrOutlivesItsAccountCountsNothing() async throws {
         try await withModel { c in
             c.fixture.handler = { _ in throw URLError(.badServerResponse) }
+            c.model.queue = [QueueEntry(id:"7",name:"Beer",date:""),QueueEntry(id:"8",name:"Beer",date:"")]
             await c.model.deleteQueueEntry(QueueEntry(id:"7",name:"Beer",date:""))
             let model = c.model
             c.fixture.handler = { _ in model.invalidatePreviewWork(); return (200,Data()) }

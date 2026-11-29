@@ -158,6 +158,7 @@ final class RecommendationQueueRecoveryTests: XCTestCase {
                 }
                 return (200,Data("No brew in queue".utf8))
             }
+            model.queue = [entry]
             var oldTask: Task<Void,Never>!
             await withCheckedContinuation { continuation in
                 firstStarted = continuation
@@ -171,6 +172,7 @@ final class RecommendationQueueRecoveryTests: XCTestCase {
                 return
             }
             model.session = MemberSession(memberId:"2",storeId:"1",storeName:"Fixture",sessionId:"other")
+            model.queue = [entry]
             var newTask: Task<Void,Never>!
             await withCheckedContinuation { continuation in
                 secondStarted = continuation
