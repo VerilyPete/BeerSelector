@@ -95,6 +95,7 @@ struct RootView: View {
 struct HomeView: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reducedMotion
     @State private var expandedHomeBeerID: String?
     @State private var tabletAsideHeight: CGFloat = 0
     @State private var compactFit = CompactHomeFit(rows:3,roomy:true)
@@ -272,7 +273,7 @@ struct HomeView: View {
                     ForEach(Array(beers.enumerated()),id:\.element.id) { index, beer in
                         if index > 0 { Divider().overlay(Robo.hairline) }
                         NewOnTapRow(beer:beer,expanded:expandedHomeBeerID == beer.id) {
-                            expandedHomeBeerID = expandedHomeBeerID == beer.id ? nil : beer.id
+                            withAnimation(reducedMotion ? nil : .easeInOut(duration:0.2)) { expandedHomeBeerID = expandedHomeBeerID == beer.id ? nil : beer.id }
                         }
                     }
                 }.padding(.horizontal,14).contentCard()
@@ -281,7 +282,7 @@ struct HomeView: View {
     }
 }
 
-/// A compact New on Tap row: name, arrival day · style · container, and ABV. Tapping shows the description.
+/// A compact New on Tap row: name, arrival day · style · container, and ABV. Tapping adds the brewer, full Added date and description.
 private struct NewOnTapRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject var model: AppModel
@@ -301,11 +302,11 @@ private struct NewOnTapRow: View {
             }.buttonStyle(.plain).multilineTextAlignment(.leading)
                 .accessibilityIdentifier("beer-item-\(beer.id)").accessibilityValue(expanded ? "Expanded" : "Collapsed")
             if expanded {
-                if !beer.brew_description.isEmpty {
-                    Text(beer.plainDescription).font(Robo.body(14)).foregroundStyle(Robo.textSecondary).lineSpacing(4)
-                        .accessibilityIdentifier("beer-description-\(beer.id)")
-                }
-                Button("UNTAPPD") { model.openUntappd(beer) }.buttonStyle(BeerControlStyle(appearance:.outline)).accessibilityIdentifier("untappd-\(beer.id)")
+                VStack(alignment:.leading,spacing:10) {
+                    if !beer.brewer.isEmpty { Text(beer.brewer).font(Robo.body(13)).foregroundStyle(Robo.textSecondary) }
+                    BeerExpandedDetails(beer:beer,dateLabel:"Added")
+                    Button("UNTAPPD") { model.openUntappd(beer) }.buttonStyle(BeerControlStyle(appearance:.outline)).accessibilityIdentifier("untappd-\(beer.id)")
+                }.accessibilityElement(children:.contain).accessibilityIdentifier("home-details-\(beer.id)")
             }
         }.padding(.vertical,8)
     }
