@@ -104,20 +104,21 @@ final class AppModel: ObservableObject {
     @Published var tastedBeers: [Beer] = []
     @Published var rewards: [Reward] = []
     @Published var queue: [QueueEntry] = []
-    /// Beers Saucer accepted since the last successful queue read, before their rows appear.
-    @Published private(set) var acceptedQueueIDs: Set<String> = []
+    /// Beers Saucer accepted since the last successful queue read, before their rows appear, oldest first.
+    @Published private(set) var acceptedQueueIDs: [String] = []
     var queueResolution: QueueResolution { QueueNames.resolve(queue:queue,taplist:allBeers) }
-    var queuedBeerIDs: Set<String> { acceptedQueueIDs.union(queueResolution.ids) }
+    var queuedBeerIDs: Set<String> { queueResolution.ids.union(acceptedQueueIDs) }
     /// The Beerfinder's queued group: just-queued beers first, then resolved rows in queue order, each beer once.
     var queuedFinderBeers: [QueuedFinderBeer] {
         guard isMember else { return [] }
         let resolution = queueResolution
         let rows = queue.enumerated().compactMap { index, entry in
-            resolution.beer(for:entry.id).map { QueuedFinderBeer(id:entry.id,position:String(format:"%02d",index + 1),beer:$0) }
+            resolution.beer(for:entry.id).map { QueuedFinderBeer(id:$0.id,position:String(format:"%02d",index + 1),beer:$0) }
         }
         let listed = Set(rows.map(\.beer.id))
-        let accepted = allBeers.filter { acceptedQueueIDs.contains($0.id) && !listed.contains($0.id) }
-            .map { QueuedFinderBeer(id:"accepted-" + $0.id,position:"NEW",beer:$0) }
+        let accepted = acceptedQueueIDs.reversed().filter { !listed.contains($0) }
+            .compactMap { id in allBeers.first { $0.id == id } }
+            .map { QueuedFinderBeer(id:$0.id,position:"NEW",beer:$0) }
         let tasted = Set(tastedBeers.map(\.id))
         return (accepted + rows).reduce(into:[QueuedFinderBeer]()) { group, item in
             if !tasted.contains(item.beer.id) && !group.contains(where:{ $0.beer.id == item.beer.id }) { group.append(item) }
@@ -869,7 +870,7 @@ final class AppModel: ObservableObject {
                         do { try db.updateChoice(id:choiceID,account:account,beerID:beerID,outcome:.added) }
                         catch { self.error = error.localizedDescription }
                     }
-                    acceptedQueueIDs.insert(beerID)
+                    if !acceptedQueueIDs.contains(beerID) { acceptedQueueIDs.append(beerID) }
                     if operationID == nil { notice = "\(name) has been added to your queue!" }
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
                 } catch {

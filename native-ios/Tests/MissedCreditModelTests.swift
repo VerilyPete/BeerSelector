@@ -226,6 +226,17 @@ final class MissedCreditModelTests: XCTestCase {
             XCTAssertEqual(model.queuedFinderBeers.map(\.position),["NEW","01"])
         }
     }
+    @MainActor func testSeveralJustQueuedBeersLeadNewestFirst() async throws {
+        try await withModel { model,db,upstream in
+            let first = Beer(id:"a",name:"Alpha"), second = Beer(id:"b",name:"Bravo")
+            try db.replaceBeers([first,second]); try model.reload()
+            upstream.failQueueReads = true
+            await model.checkIn(first)
+            await model.checkIn(second)
+            XCTAssertEqual(model.queuedFinderBeers.map(\.beer.id),["b","a"])
+            XCTAssertEqual(model.queuedFinderBeers.map(\.id),["b","a"],"A card keeps its identity, and so its expansion, once its row arrives")
+        }
+    }
     @MainActor func testQueuedGroupLeavesOutTastedBeersAndVisitors() async throws {
         try await withModel { model,_,upstream in
             model.allBeers = [Beer(id:"a",name:"Alpha"),Beer(id:"b",name:"Bravo")]

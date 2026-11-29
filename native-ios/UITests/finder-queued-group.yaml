@@ -15,6 +15,18 @@ appId: org.verily.FSbeerselector
     id: queued-beer-item-4
     below:
       id: queued-beer-item-1
+# Badges keep the Queue screen's numbering, gap for unresolved q2 included.
+- assertVisible:
+    id: queued-beer-item-1
+    text: ".*Queue position 1,.*"
+- assertVisible:
+    id: queued-beer-item-4
+    text: ".*Queue position 3,.*"
+# The group sits above the list: Firestone Walker leads the list by date.
+- assertVisible:
+    id: beer-item-2
+    below:
+      id: queued-beer-item-4
 # Not also in the list below. (beer-item-1 alone would also match Home's hidden New on Tap row.)
 - assertNotVisible:
     id: beer-name-1
