@@ -67,7 +67,7 @@ struct BeerListScreen: View {
                                 LazyVGrid(columns:columns,alignment:.leading,spacing:8) {
                                     ForEach(queued) { item in
                                         let key = OpenCard.queued(item.id)
-                                        BeerCard(beer:item.beer,expanded:expandedID == key,dateLabel:"Added",checkIn:false,queuePosition:item.position,queueEntry:item.entry,delete:{ model.queuedDeletion = $0 },toggle:{ withAnimation(reducedMotion ? nil : .easeInOut(duration:0.2)) { expandedID = expandedID == key ? nil : key } })
+                                        BeerCard(beer:item.beer,expanded:expandedID == key,dateLabel:"Added",checkIn:false,queuePosition:item.position,queueEntry:item.entry,delete:{ model.requestQueueDeletion($0) },toggle:{ withAnimation(reducedMotion ? nil : .easeInOut(duration:0.2)) { expandedID = expandedID == key ? nil : key } })
                                     }
                                 }
                             }.accessibilityElement(children:.contain).accessibilityIdentifier("finder-queued-group")
@@ -103,9 +103,10 @@ struct BeerListScreen: View {
                 }.scrollBounceBehavior(.always).refreshable { await refreshList() }
             }.padding(.horizontal,18).padding(.top,8)
         }
-            .alert("Delete queued beer?",isPresented:Binding(get:{ model.queuedDeletion != nil },set:{ if !$0 { model.queuedDeletion = nil } })) {
-                if let entry = model.queuedDeletion { Button("Delete",role:.destructive) { Task { await model.deleteQueueEntry(entry) }; model.queuedDeletion = nil } }
-                Button("Cancel",role:.cancel) { model.queuedDeletion = nil }
+            // Only the Beerfinder presents it; All Beers and Tasted stay mounted alongside.
+            .alert("Delete queued beer?",isPresented:Binding(get:{ kind == .finder && model.queuedDeletion != nil },set:{ if !$0 { model.cancelQueueDeletion() } })) {
+                Button("Delete",role:.destructive) { Task { await model.confirmQueueDeletion() } }
+                Button("Cancel",role:.cancel) { model.cancelQueueDeletion() }
             } message: { Text(model.queuedDeletion?.name ?? "") }
             .task(id:search) { do { try await Task.sleep(for:.milliseconds(300)); filter.search = search; expandedID = nil } catch {} }
             .task {

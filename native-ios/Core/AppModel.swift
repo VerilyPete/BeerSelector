@@ -107,8 +107,16 @@ final class AppModel: ObservableObject {
         didSet { if let row = queuedDeletion, !queue.contains(where: { $0.id == row.id }) { queuedDeletion = nil } }
     }
     /// The Beerfinder's "Delete queued beer?" confirmation; root notices wait while it is open.
-    /// It closes by itself when its row leaves the queue (a refresh or an account switch).
-    @Published var queuedDeletion: QueueEntry?
+    /// It closes by itself when its row leaves the queue or the account changes.
+    @Published private(set) var queuedDeletion: QueueEntry?
+    func requestQueueDeletion(_ entry: QueueEntry) { queuedDeletion = entry }
+    func cancelQueueDeletion() { queuedDeletion = nil }
+    /// Deletes the row the open confirmation names, if it is still open.
+    func confirmQueueDeletion() async {
+        guard let entry = queuedDeletion else { return }
+        queuedDeletion = nil
+        await deleteQueueEntry(entry)
+    }
     /// Beers Saucer accepted since the last successful queue read, before their rows appear, oldest first.
     @Published private(set) var acceptedQueueIDs: [String] = []
     var queueResolution: QueueResolution { QueueNames.resolve(queue:queue,taplist:allBeers) }
