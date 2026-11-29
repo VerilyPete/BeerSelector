@@ -79,7 +79,9 @@ appId: org.verily.FSbeerselector
 - tapOn:
     id: operation-retry-off-tap
 - assertVisible: "Retry this operation?"
-- tapOn: "Cancel"
+# iOS 26 and later may present a popover without a Cancel button.
+- tapOn:
+    point: "50%,96%"
 - assertNotVisible: "Retry this operation?"
 # The ordinary owned check-in opens without repeating its name.
 - scrollUntilVisible:
@@ -107,11 +109,17 @@ appId: org.verily.FSbeerselector
 - tapOn:
     id: operation-retry-on-tap
 - assertVisible: "Retry this operation?"
-- tapOn: "Cancel"
+# iOS 26 and later may present a popover without a Cancel button.
+- tapOn:
+    point: "50%,96%"
+- assertNotVisible: "Retry this operation?"
 - tapOn:
     id: operation-remove-on-tap
 - assertVisible: "Remove saved operation?"
-- tapOn: "Cancel"
+# iOS 26 and later may present a popover without a Cancel button.
+- tapOn:
+    point: "50%,96%"
+- assertNotVisible: "Remove saved operation?"
 - assertVisible:
     id: operation-details-on-tap
 - scrollUntilVisible:
@@ -126,4 +134,7 @@ appId: org.verily.FSbeerselector
 - tapOn:
     id: operation-remove-on-tap
 - assertVisible: "Remove saved operation?"
-- tapOn: "Cancel"
+# iOS 26 and later may present a popover without a Cancel button.
+- tapOn:
+    point: "50%,96%"
+- assertNotVisible: "Remove saved operation?"

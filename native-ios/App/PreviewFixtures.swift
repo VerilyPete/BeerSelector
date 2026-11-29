@@ -140,7 +140,12 @@ extension AppModel {
             case "operations":
                 operations = [
                     PendingOperation(id:"foreign",type:"CHECK_IN_BEER",payload:["beerId":"1","beerName":"Saved at another location","memberId":"preview","storeId":"other","storeName":"Other Flying Saucer"],timestamp:Date().timeIntervalSince1970 * 1000,retryCount:0,status:"pending",error:nil),
-                    PendingOperation(id:"failed",type:"CHECK_IN_BEER",payload:["beerId":"2","beerName":"Request needs review","memberId":"preview","storeId":"preview","storeName":"Fort Worth"],timestamp:Date().timeIntervalSince1970 * 1000,retryCount:3,status:"failed",error:"Check-in could not be confirmed.")
+                    PendingOperation(id:"failed",type:"CHECK_IN_BEER",payload:["beerId":"2","beerName":"Request needs review","memberId":"preview","storeId":"preview","storeName":"Fort Worth"],timestamp:Date().timeIntervalSince1970 * 1000,retryCount:3,status:"failed",error:"Check-in could not be confirmed."),
+                    PendingOperation(id:"foreign-member",type:"CHECK_IN_BEER",payload:["beerId":"1","beerName":"Saved by another member","memberId":"someone-else","storeId":"preview","storeName":"Fort Worth"],timestamp:Date().timeIntervalSince1970 * 1000,retryCount:0,status:"pending",error:nil),
+                    PendingOperation(id:"reward",type:"QUEUE_REWARD",payload:["beerId":"4","rewardType":"UFO Club Reward","memberId":"preview","storeId":"preview","storeName":"Fort Worth"],timestamp:Date().timeIntervalSince1970 * 1000,retryCount:0,status:"failed",error:nil),
+                    PendingOperation(id:"no-beer",type:"CHECK_IN_BEER",payload:["beerName":"Saved without a beer ID","memberId":"preview","storeId":"preview","storeName":"Fort Worth"],timestamp:Date().timeIntervalSince1970 * 1000,retryCount:0,status:"failed",error:nil),
+                    PendingOperation(id:"off-tap",type:"CHECK_IN_BEER",payload:["beerId":"999","beerName":"Rotated Off Tap IPA","memberId":"preview","storeId":"preview","storeName":"Fort Worth"],timestamp:Date().timeIntervalSince1970 * 1000,retryCount:1,status:"failed",error:"Check-in could not be confirmed."),
+                    PendingOperation(id:"on-tap",type:"CHECK_IN_BEER",payload:["beerId":"3","beerName":"Sierra Nevada Pale Ale","memberId":"preview","storeId":"preview","storeName":"Fort Worth"],timestamp:Date().timeIntervalSince1970 * 1000,retryCount:1,status:"failed",error:"Check-in could not be confirmed.")
                 ]
                 showOperations = true
             default: tab = .home

@@ -47,6 +47,16 @@ final class PreviewFixtureTests: XCTestCase {
         XCTAssertEqual(after.tastedBeers.count,83)
     }
 
+    func testOnlyOwnedCheckInsForBeersOnTapShowDetails() throws {
+        let model = try fixture(["--preview-screen","operations"])
+        let resolved = model.operations.compactMap { operation in model.operationBeer(operation).map { (operation.id,$0.id) } }
+        XCTAssertEqual(resolved.map(\.0),["failed","on-tap"])
+        XCTAssertEqual(resolved.map(\.1),["2","3"])
+        XCTAssertEqual(Set(model.operations.map(\.id)),["foreign","failed","foreign-member","reward","no-beer","off-tap","on-tap"])
+        let offTap = try XCTUnwrap(model.operations.first { $0.id == "off-tap" })
+        XCTAssertNil(model.operationRestriction(offTap),"A beer leaving the taplist never blocks RETRY")
+    }
+
     func testSuggestionModeFlagForcesEachMode() throws {
         let cases: [(String,SuggestionMode)] = [
             ("apple-intelligence",.appleIntelligence), ("local-matching",.localMatching), ("off",.off),

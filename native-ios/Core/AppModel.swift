@@ -254,6 +254,11 @@ final class AppModel: ObservableObject {
         }
         return nil
     }
+    /// The taplist beer behind this member's saved check-in. Never decides RETRY or REMOVE.
+    func operationBeer(_ operation: PendingOperation) -> Beer? {
+        guard ownsOperation(operation), operation.type == "CHECK_IN_BEER", let id = operation.payload["beerId"] else { return nil }
+        return allBeers.first { $0.id == id }
+    }
     func hasSavedCheckIn(_ beerID: String) -> Bool {
         operations.contains { ownsOperation($0) && $0.type == "CHECK_IN_BEER" && $0.payload["beerId"] == beerID }
     }

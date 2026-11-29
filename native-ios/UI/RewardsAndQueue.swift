@@ -309,27 +309,51 @@ struct OperationsScreen: View {
     @State private var retry: PendingOperation?
     @State private var removal: PendingOperation?
     @State private var confirmClear = false
+    @State private var expandedID: String?
+    @Environment(\.accessibilityReduceMotion) private var reducedMotion
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing:12) {
                     if model.operations.isEmpty { Text("No pending operations").font(Robo.title()).padding(40) }
                     ForEach(model.operations) { operation in
+                        let title = operation.payload["beerName"] ?? operation.payload["rewardType"] ?? operation.type
+                        let beer = model.operationBeer(operation)
+                        let expanded = beer != nil && expandedID == operation.id
                         VStack(alignment:.leading,spacing:0) {
                             VStack(alignment:.leading,spacing:8) {
-                                Text(operation.payload["beerName"] ?? operation.payload["rewardType"] ?? operation.type).font(Robo.title(15)).foregroundStyle(Robo.textPrimary)
+                                if beer != nil {
+                                    Button {
+                                        withAnimation(reducedMotion ? nil : .easeInOut(duration:0.2)) { expandedID = expandedID == operation.id ? nil : operation.id }
+                                    } label: {
+                                        HStack(alignment:.top,spacing:8) {
+                                            Text(title).font(Robo.title(15)).foregroundStyle(Robo.textPrimary).frame(maxWidth:.infinity,alignment:.leading)
+                                            Image(systemName:"chevron.down").font(.system(size:13,weight:.semibold)).foregroundStyle(Robo.textSecondary)
+                                                .rotationEffect(.degrees(expanded ? 180 : 0)).accessibilityHidden(true)
+                                        }.frame(minHeight:44).contentShape(Rectangle())
+                                    }.buttonStyle(.plain).multilineTextAlignment(.leading)
+                                        .accessibilityIdentifier("operation-item-\(operation.id)").accessibilityValue(expanded ? "Expanded" : "Collapsed")
+                                } else {
+                                    Text(title).font(Robo.title(15)).foregroundStyle(Robo.textPrimary)
+                                }
                                 Text("\(operation.status.uppercased()) · \(operation.retryCount) retries").font(Robo.mono()).foregroundStyle(Robo.amber)
                                 Text(Date(timeIntervalSince1970:operation.timestamp / 1000).formatted()).font(Robo.mono()).foregroundStyle(Robo.textSecondary)
                                 if let store = operation.payload["storeName"] { Text("Location: " + store).font(Robo.mono()).foregroundStyle(Robo.textSecondary) }
                                 if let restriction = model.operationRestriction(operation) { Text(restriction).font(Robo.body(13)).foregroundStyle(Robo.amber) }
                                 if let error = operation.error { Text(error).font(Robo.body(13)).foregroundStyle(Robo.textSecondary) }
+                                if expanded, let beer {
+                                    OperationBeerDetails(beer:beer,title:title).accessibilityIdentifier("operation-details-\(operation.id)")
+                                }
                                 (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment:.leading,spacing:12)) : AnyLayout(HStackLayout())) {
                                     Button("RETRY") { retry = operation }.buttonStyle(RoboButtonStyle()).disabled(model.offline || model.processing || model.operationRestriction(operation) != nil)
                                         .opacity(model.offline || model.processing || model.operationRestriction(operation) != nil ? 0.45 : 1)
+                                        .accessibilityIdentifier("operation-retry-\(operation.id)")
                                     Button("REMOVE") { removal = operation }.buttonStyle(RoboButtonStyle(color:Robo.red)).disabled(model.processing || operation.status == "retrying")
+                                        .accessibilityIdentifier("operation-remove-\(operation.id)")
                                 }
                             }
                         }.padding(14).frame(maxWidth:.infinity,alignment:.leading).contentCard()
+                            .accessibilityElement(children:.contain).accessibilityIdentifier("operation-card-\(operation.id)")
                     }
                 }.padding(18).frame(maxWidth:760).frame(maxWidth:.infinity)
             }.background(Robo.background).foregroundStyle(Robo.text).navigationTitle("Pending Operations").navigationBarTitleDisplayMode(.inline)
@@ -347,5 +371,23 @@ struct OperationsScreen: View {
                     if let operation = removal { Button("Remove",role:.destructive) { model.removeOperation(operation.id); removal = nil } }
                 }
         }.tint(Robo.cyan).noticeAlert(.operations,model:model,blocked:confirmClear || retry != nil || removal != nil)
+    }
+}
+
+/// The beer behind a saved check-in. Its name shows only when the saved title differs.
+private struct OperationBeerDetails: View {
+    let beer: Beer
+    let title: String
+    @EnvironmentObject var model: AppModel
+    var body: some View {
+        VStack(alignment:.leading,spacing:10) {
+            Divider().overlay(Robo.hairline)
+            if beer.brew_name != title { Text(beer.brew_name).font(Robo.title(14)).foregroundStyle(Robo.textPrimary) }
+            if !beer.brewer.isEmpty { Text(beer.brewer).font(Robo.body(13)).foregroundStyle(Robo.textSecondary) }
+            BeerStyleLine(beer:beer)
+            if let abv = beer.abv { Text("\(abv.formatted())% ABV").font(Robo.mono(10)).foregroundStyle(Robo.textSecondary) }
+            BeerExpandedDetails(beer:beer,dateLabel:"Added")
+            Button("UNTAPPD") { model.openUntappd(beer) }.buttonStyle(BeerControlStyle(appearance:.outline)).accessibilityIdentifier("untappd-\(beer.id)")
+        }.accessibilityElement(children:.contain)
     }
 }
