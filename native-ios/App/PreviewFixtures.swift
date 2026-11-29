@@ -43,10 +43,14 @@ extension AppModel {
         previewFixtures = true
         db = previewDB
         session = previewSession
+        // reload() fills these from the preview database; any part it cannot read stays
+        // empty rather than keeping the real account's copy.
+        recentTastings = []; beerFeedback = []; allBeers = []; tastedBeers = []; rewards = []; operations = []; missedCredits = []
         queue = member ? [QueueEntry(id:"q1",name:"Bell's Two Hearted",date:"Sep 10, 2026")] : []
         queueLoaded = true; queueError = nil; loadingQueue = false
         rewardsLoaded = true; rewardsError = nil; rewardsNotice = nil
-        try reload(); loading = false; showSettings = false
+        do { try reload() } catch { if sessionFixture == "first-run" { session = nil }; throw error }
+        loading = false; showSettings = false
         if member, arguments.contains("--preview-tastings-undated") {
             // In memory only: reload() never reseeds a database it already seeded, so writing
             // this short history would outlive the flagged launch.

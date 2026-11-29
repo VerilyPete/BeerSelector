@@ -311,12 +311,15 @@ final class AppModel: ObservableObject {
     #if DEBUG
     func invalidatePreviewWork() { epoch = UUID(); acceptedQueueIDs = [] }
     #endif
-    func start() async {
+    func start(arguments: [String] = ProcessInfo.processInfo.arguments) async {
         guard !started else { return }; started = true
         loading = true
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("--preview-fixtures") {
-            do { try loadPreviewFixtures() } catch { self.error = error.localizedDescription; loading = false }
+        if arguments.contains("--preview-fixtures") {
+            // A preview launch stays offline even if its fixtures fail to load, so
+            // logout and reset can never reach the real Keychain or cookies.
+            previewFixtures = true
+            do { try loadPreviewFixtures(arguments:arguments) } catch { self.error = error.localizedDescription; loading = false }
             return
         }
         #endif

@@ -181,21 +181,49 @@ final class MissedCreditModelTests: XCTestCase {
             upstream.queue = [("7","Real Beer","Nov 28, 2026 @ 04:44:28pm")]
             await model.refreshQueue()
             let realSession = try XCTUnwrap(model.session)
+            let freshness = try XCTUnwrap(model.recommendationSnapshot.queueValidation)
             XCTAssertEqual(model.queuedBeerIDs,["real-beer"])
-            let preview = FileManager.default.temporaryDirectory.appendingPathComponent("native-preview")
-            try? FileManager.default.removeItem(at:preview)
-            defer { try? FileManager.default.removeItem(at:preview) }
-            try {
-                let refusing = try BeerDatabase(url:preview.appendingPathComponent("beers.db"))
-                try refusing.execute("CREATE TRIGGER refuse_seed BEFORE INSERT ON allbeers BEGIN SELECT RAISE(ABORT,'seed refused'); END")
-            }()
+            try self.stagePreviewDatabase("CREATE TRIGGER refuse_seed BEFORE INSERT ON allbeers BEGIN SELECT RAISE(ABORT,'seed refused'); END")
             XCTAssertThrowsError(try model.loadPreviewFixtures(arguments:["--preview-fixtures"]))
             XCTAssertEqual(model.session,realSession,"The mock member never takes over beside the real member's queue")
             XCTAssertFalse(model.previewFixtures)
             XCTAssertTrue(model.db === db,"The real member's database stays in use")
             XCTAssertEqual(model.allBeers.map(\.id),["real-beer"])
             XCTAssertEqual(model.queuedBeerIDs,["real-beer"])
+            XCTAssertEqual(model.recommendationSnapshot.queueValidation,freshness,"In-flight work and queue freshness survive too")
         }
+    }
+    @MainActor func testAMockSessionWhoseSavedStateIsUnreadableKeepsNoneOfTheRealAccount() async throws {
+        try await withModel { model,db,_ in
+            try db.enqueue(type:"CHECK_IN_BEER",payload:["beerId":"real-beer","memberId":"1","storeId":"1"]); try model.reload()
+            XCTAssertEqual(model.operations.count,1)
+            try self.stagePreviewDatabase("INSERT INTO operation_queue(id,type,payload,timestamp,status) VALUES('unreadable','CHECK_IN_BEER','not json',0,'pending')")
+            XCTAssertThrowsError(try model.loadPreviewFixtures(arguments:["--preview-fixtures"]))
+            XCTAssertEqual(model.session?.memberId,"preview")
+            XCTAssertEqual(model.operations.map(\.id),[],"The real member's saved operations never sit under the mock member")
+        }
+    }
+    @MainActor func testAFirstRunFixtureWhoseSavedStateIsUnreadableStillHasNoAccount() async throws {
+        try await withModel { model,_,_ in
+            try self.stagePreviewDatabase("INSERT INTO operation_queue(id,type,payload,timestamp,status) VALUES('unreadable','CHECK_IN_BEER','not json',0,'pending')")
+            XCTAssertThrowsError(try model.loadPreviewFixtures(arguments:["--preview-fixtures","--preview-session","first-run"]))
+            XCTAssertNil(model.session)
+        }
+    }
+    @MainActor func testAPreviewLaunchThatFailsToSeedStaysOffline() async throws {
+        try self.stagePreviewDatabase("CREATE TRIGGER refuse_seed BEFORE INSERT ON allbeers BEGIN SELECT RAISE(ABORT,'seed refused'); END")
+        let model = AppModel(monitorConnectivity:false)
+        await model.start(arguments:["--preview-fixtures"])
+        XCTAssertNotNil(model.error)
+        XCTAssertTrue(model.previewMode,"Logout and reset never reach the real Keychain from a failed preview launch")
+    }
+    /// Prepares the preview database before a fixture load, e.g. to make seeding or reading fail.
+    @MainActor private func stagePreviewDatabase(_ sql: String) throws {
+        let preview = FileManager.default.temporaryDirectory.appendingPathComponent("native-preview")
+        try? FileManager.default.removeItem(at:preview)
+        addTeardownBlock { try? FileManager.default.removeItem(at:preview) }
+        let staged = try BeerDatabase(url:preview.appendingPathComponent("beers.db"))
+        try staged.execute(sql)
     }
     @MainActor func testEveryIdenticalReadAdvancesFreshnessAndReachesTheLogAndActivity() async throws {
         try await withModel { model,db,upstream in
