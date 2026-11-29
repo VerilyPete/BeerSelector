@@ -10,6 +10,7 @@ struct BeerListScreen: View {
     private enum OpenCard: Hashable { case queued(String), listed(String) }
     @State private var expandedID: OpenCard?
     @State private var search = ""
+    @State private var deletion: QueueEntry?
     /// The list (searched, filtered, sorted) and, on the Beerfinder, the queued group above it (searched and filtered, in queue order).
     private var sections: (list: [Beer], queued: [QueuedFinderBeer]) {
         switch kind {
@@ -67,7 +68,7 @@ struct BeerListScreen: View {
                                 LazyVGrid(columns:columns,alignment:.leading,spacing:8) {
                                     ForEach(queued) { item in
                                         let key = OpenCard.queued(item.id)
-                                        BeerCard(beer:item.beer,expanded:expandedID == key,dateLabel:"Added",checkIn:false,queuePosition:item.position,toggle:{ withAnimation(reducedMotion ? nil : .easeInOut(duration:0.2)) { expandedID = expandedID == key ? nil : key } })
+                                        BeerCard(beer:item.beer,expanded:expandedID == key,dateLabel:"Added",checkIn:false,queuePosition:item.position,queueEntry:item.entry,delete:{ deletion = $0 },toggle:{ withAnimation(reducedMotion ? nil : .easeInOut(duration:0.2)) { expandedID = expandedID == key ? nil : key } })
                                     }
                                 }
                             }.accessibilityElement(children:.contain).accessibilityIdentifier("finder-queued-group")
@@ -103,6 +104,10 @@ struct BeerListScreen: View {
                 }.scrollBounceBehavior(.always).refreshable { await refreshList() }
             }.padding(.horizontal,18).padding(.top,8)
         }
+            .alert("Delete queued beer?",isPresented:Binding(get:{ deletion != nil },set:{ if !$0 { deletion = nil } })) {
+                if let entry = deletion { Button("Delete",role:.destructive) { Task { await model.deleteQueueEntry(entry) }; deletion = nil } }
+                Button("Cancel",role:.cancel) { deletion = nil }
+            } message: { Text(deletion?.name ?? "") }
             .task(id:search) { do { try await Task.sleep(for:.milliseconds(300)); filter.search = search; expandedID = nil } catch {} }
             .task {
                 #if DEBUG
@@ -233,11 +238,15 @@ struct BeerCard: View {
     var large = false
     /// Beerfinder's queued group: the row's queue position, or NEW before Saucer lists it.
     var queuePosition: String? = nil
+    /// Beerfinder's queued group: the row the card can delete, and where to ask for confirmation.
+    var queueEntry: QueueEntry? = nil
+    var delete: ((QueueEntry) -> Void)? = nil
     let toggle: () -> Void
     @EnvironmentObject var model: AppModel
     private var pending: Bool { model.hasSavedCheckIn(beer.id) }
     var body: some View {
         VStack(alignment:.leading,spacing:10) {
+            HStack(alignment:.top,spacing:6) {
                 Button(action:toggle) {
                     (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment:.leading,spacing:10)) : AnyLayout(HStackLayout(spacing:10))) {
                         if let queuePosition {
@@ -265,6 +274,11 @@ struct BeerCard: View {
                         if let abv = beer.abv { Text("\(abv.formatted())%").font(Robo.mono(large ? 14 : 11).weight(.bold)).foregroundStyle(Robo.textPrimary).padding(.horizontal,8).padding(.vertical,4).frame(minHeight:28).overlay(RoundedRectangle(cornerRadius:8).strokeBorder(Color.white.opacity(0.2),lineWidth:1)) }
                     }.frame(minHeight:46).contentShape(Rectangle())
                 }.buttonStyle(.plain).multilineTextAlignment(.leading).accessibilityIdentifier("\(queuePosition == nil ? "" : "queued-")beer-item-\(beer.id)").accessibilityValue(expanded ? "Expanded" : "Collapsed")
+                if let queueEntry, let delete {
+                    QueueDeleteButton(name:queueEntry.name,busy:model.busyIDs.contains(queueEntry.id)) { delete(queueEntry) }
+                        .accessibilityIdentifier("queued-delete-\(queueEntry.id)")
+                }
+            }
                 if expanded {
                     Divider().overlay(Robo.hairline)
                     BeerExpandedDetails(beer:beer,dateLabel:beer.tasted_date.isEmpty ? dateLabel : nil)

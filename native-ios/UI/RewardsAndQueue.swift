@@ -197,6 +197,27 @@ struct QueueScreen: View {
         }.tint(Robo.cyan)
     }
 }
+/// Deletes one queue row, after the caller's "Delete queued beer?" confirmation.
+struct QueueDeleteButton: View {
+    let name: String
+    let busy: Bool
+    let action: () -> Void
+    var body: some View {
+        Button(action:action) {
+            Group {
+                if busy { ProgressView().tint(QueueChrome.secondary) }
+                else { Image(systemName:"trash").font(.system(size:16,weight:.medium)).foregroundStyle(Robo.color(0xDB8F91)) }
+            }
+            .frame(width:32,height:32)
+            .background(Robo.color(0x241C20),in:RoundedRectangle(cornerRadius:9))
+            .overlay(RoundedRectangle(cornerRadius:9).strokeBorder(Robo.color(0x614044).opacity(0.6),lineWidth:1))
+            .frame(width:44,height:44).contentShape(Rectangle())
+        }.buttonStyle(.plain).disabled(busy)
+            .accessibilityLabel("Delete \(name) from queue")
+            .accessibilityHint("Asks for confirmation")
+            .accessibilityValue(busy ? "Removing" : "")
+    }
+}
 private struct QueueBeerCard: View {
     let entry: QueueEntry
     let position: Int
@@ -237,20 +258,7 @@ private struct QueueBeerCard: View {
                         Text("Details unavailable").font(Robo.mono(10)).foregroundStyle(QueueChrome.secondary)
                     }.accessibilityElement(children:.combine)
                 }
-                Button(action:remove) {
-                    Group {
-                        if busy { ProgressView().tint(QueueChrome.secondary) }
-                        else { Image(systemName:"trash").font(.system(size:16,weight:.medium)).foregroundStyle(Robo.color(0xDB8F91)) }
-                    }
-                    .frame(width:32,height:32)
-                    .background(Robo.color(0x241C20),in:RoundedRectangle(cornerRadius:9))
-                    .overlay(RoundedRectangle(cornerRadius:9).strokeBorder(Robo.color(0x614044).opacity(0.6),lineWidth:1))
-                    .frame(width:44,height:44).contentShape(Rectangle())
-                }.buttonStyle(.plain).disabled(busy)
-                    .accessibilityLabel("Delete \(entry.name) from queue")
-                    .accessibilityHint("Asks for confirmation")
-                    .accessibilityValue(busy ? "Removing" : "")
-                    .accessibilityIdentifier("queue-delete-\(entry.id)")
+                QueueDeleteButton(name:entry.name,busy:busy,action:remove).accessibilityIdentifier("queue-delete-\(entry.id)")
             }
             if expanded, let beer {
                 QueueBeerDetails(beer:beer,tag:details.container).accessibilityIdentifier("queue-details-\(entry.id)")

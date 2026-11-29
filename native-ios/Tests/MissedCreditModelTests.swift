@@ -289,6 +289,19 @@ final class MissedCreditModelTests: XCTestCase {
             XCTAssertEqual(finder.toDiscover.map(\.id),["c"])
         }
     }
+    @MainActor func testDeletingAQueuedCardRemovesTheRowItShows() async throws {
+        try await withModel { model,db,upstream in
+            try db.replaceBeers([Beer(id:"a",name:"Alpha"),Beer(id:"b",name:"Bravo")]); try model.reload()
+            upstream.queue = [("30","Bravo","Nov 28, 2026 @ 05:00:00pm"),("10","Alpha","Nov 28, 2026 @ 04:40:00pm"),("5","Bravo","Nov 28, 2026 @ 04:30:00pm")]
+            await model.refreshQueue()
+            XCTAssertEqual(model.queuedFinderBeers.map(\.entry?.id),["30","10"],"Each card carries the row whose position it shows")
+            let bravo = try XCTUnwrap(model.queuedFinderBeers.first?.entry)
+            await model.deleteQueueEntry(bravo)
+            XCTAssertEqual(upstream.deleted,["30"])
+            XCTAssertEqual(model.queuedFinderBeers.map(\.beer.id),["a","b"],"Bravo's older row keeps it queued, now second")
+            XCTAssertEqual(model.queuedFinderBeers.map(\.position),["01","02"])
+        }
+    }
     @MainActor func testJustQueuedBeerJoinsTheGroupBeforeItsRowAppears() async throws {
         try await withModel { model,db,upstream in
             let beer = Beer(id:"a",name:"Altstadt Peach Radler")
@@ -299,6 +312,7 @@ final class MissedCreditModelTests: XCTestCase {
             await model.checkIn(beer)
             XCTAssertEqual(model.queuedFinderBeers.map(\.beer.id),["a","b"],"The newest beer leads, as Saucer lists it")
             XCTAssertEqual(model.queuedFinderBeers.map(\.position),["NEW","01"])
+            XCTAssertEqual(model.queuedFinderBeers.map(\.entry?.id),[nil,"5"],"A NEW card has no Saucer row to delete yet")
         }
     }
     @MainActor func testSeveralJustQueuedBeersLeadNewestFirst() async throws {

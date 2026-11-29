@@ -119,7 +119,7 @@ final class AppModel: ObservableObject {
     private func queuedFinderBeers(_ resolution: QueueResolution) -> [QueuedFinderBeer] {
         guard isMember else { return [] }
         let rows = queue.enumerated().compactMap { index, entry in
-            resolution.beer(for:entry.id).map { QueuedFinderBeer(id:$0.id,position:String(format:"%02d",index + 1),beer:$0) }
+            resolution.beer(for:entry.id).map { QueuedFinderBeer(id:$0.id,position:String(format:"%02d",index + 1),beer:$0,entry:entry) }
         }
         let listed = Set(rows.map(\.beer.id))
         let accepted = acceptedQueueIDs.reversed().filter { !listed.contains($0) }

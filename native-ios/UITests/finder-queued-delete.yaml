@@ -1,0 +1,26 @@
+# Launch on an isolated iPhone simulator with --preview-fixtures --preview-queue-style --preview-screen finder.
+# A queued card deletes its own queue row (the one whose position it shows), with
+# the Queue screen's confirmation. Preview mode never sends the delete, so this flow
+# stops at the confirmation; the unit tests cover the removal itself.
+appId: org.verily.FSbeerselector
+---
+- assertVisible:
+    id: queued-delete-q1
+    text: "Delete Bell's Two Hearted from queue"
+    childOf:
+      id: finder-queued-group
+- assertVisible:
+    id: queued-delete-q3
+    text: "Delete Weihenstephaner Hefeweissbier from queue"
+- tapOn:
+    id: queued-delete-q1
+- assertVisible: "Delete queued beer?"
+- assertVisible: "Bell's Two Hearted"
+- tapOn: "Cancel"
+- assertNotVisible: "Delete queued beer?"
+- assertVisible:
+    id: queued-beer-item-1
+# Deleting never opens or closes the card.
+- assertVisible:
+    id: queued-beer-item-1
+    text: "Collapsed"
