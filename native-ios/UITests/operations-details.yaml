@@ -19,6 +19,20 @@ appId: org.verily.FSbeerselector
     childOf:
       id: operation-details-failed
 - assertVisible:
+    text: "Firestone Walker"
+    childOf:
+      id: operation-details-failed
+- assertVisible:
+    text: "13% ABV"
+    childOf:
+      id: operation-details-failed
+- assertVisible:
+    text: 'Added: [A-Z][a-z]{2} [0-9]{1,2}, [0-9]{4}'
+    childOf:
+      id: operation-details-failed
+- assertVisible:
+    id: beer-description-2
+- assertVisible:
     id: untappd-2
 # Rows that must not open: foreign store, foreign member, not a check-in, no beer ID, beer off tap.
 - scrollUntilVisible:
