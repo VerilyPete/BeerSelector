@@ -220,7 +220,7 @@ struct RecommendationsScreen: View {
     private func detailsButton(_ beer: Beer) -> some View {
         Button(expanded.contains(beer.id) ? "Hide details" : "Details") {
             if expanded.contains(beer.id) { expanded.remove(beer.id) } else { expanded.insert(beer.id) }
-        }.buttonStyle(BeerControlStyle()).accessibilityLabel("Details for \(beer.brew_name)").accessibilityIdentifier("recommendation-details-\(beer.id)")
+        }.buttonStyle(BeerControlStyle()).accessibilityLabel("Details for \(beer.brew_name)").accessibilityValue(expanded.contains(beer.id) ? "Expanded" : "Collapsed").accessibilityIdentifier("recommendation-details-\(beer.id)")
     }
 }
 

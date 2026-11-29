@@ -92,6 +92,10 @@ struct Beer: Identifiable, Codable, Equatable {
         guard let seconds = Double(added_date), seconds > 0 else { return "Unknown date" }
         return Date(timeIntervalSince1970: seconds).formatted(date: .abbreviated, time: .omitted)
     }
+    /// The Added date alone; displayDate prefers a tasted date.
+    var addedDisplayDate: String {
+        addedAt.map { $0.formatted(date: .abbreviated, time: .omitted) } ?? "Unknown date"
+    }
     private var addedAt: Date? {
         guard let seconds = Double(added_date), seconds.isFinite, seconds > 0 else { return nil }
         return Date(timeIntervalSince1970: seconds)

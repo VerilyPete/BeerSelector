@@ -20,7 +20,8 @@ struct QueueResolution: Equatable {
     func beer(for cid: String) -> Beer? { beers[cid] }
 }
 enum QueueNames {
-    static func key(_ name: String) -> String { BeerName.clean(name).lowercased() }
+    /// Unicode case folding, so "Weißbier" and "WEISSBIER" are one name.
+    static func key(_ name: String) -> String { BeerName.clean(name).folding(options:.caseInsensitive,locale:Locale(identifier:"en_US_POSIX")) }
     static func resolve(queue: [QueueEntry], taplist: [Beer]) -> QueueResolution {
         guard !queue.isEmpty else { return QueueResolution() }
         let index = Dictionary(grouping:taplist) { key($0.brew_name) }

@@ -89,6 +89,9 @@ appId: org.verily.FSbeerselector
       id: operation-card-on-tap
     centerElement: true
     direction: DOWN
+- assertVisible:
+    id: operation-item-on-tap
+    text: "Sierra Nevada Pale Ale"
 - tapOn:
     id: operation-item-on-tap
 - assertVisible:
@@ -138,3 +141,9 @@ appId: org.verily.FSbeerselector
 - tapOn:
     point: "50%,96%"
 - assertNotVisible: "Remove saved operation?"
+- tapOn:
+    id: operation-retry-on-tap
+- assertVisible: "Retry this operation?"
+- tapOn:
+    point: "50%,96%"
+- assertNotVisible: "Retry this operation?"

@@ -37,7 +37,11 @@ final class PreviewFixtureTests: XCTestCase {
     }
 
     func testUndatedTastingsFlagShowsFourTastingsWithoutTouchingSavedHistory() throws {
+        let storage = FileManager.default.temporaryDirectory.appendingPathComponent("native-preview")
+        try? FileManager.default.removeItem(at:storage)
         let baseline = try fixture([])
+        try FileManager.default.removeItem(at:storage)
+        // A fresh installation whose first launch is the flagged one.
         let flagged = try fixture(["--preview-tastings-undated"])
         XCTAssertEqual(flagged.tastedBeers.count,4)
         XCTAssertEqual(flagged.tastedBeers.filter { $0.tasted_date.isEmpty }.map(\.id),["undated"])

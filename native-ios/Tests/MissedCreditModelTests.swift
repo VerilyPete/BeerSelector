@@ -113,6 +113,16 @@ final class MissedCreditModelTests: XCTestCase {
             XCTAssertEqual(resolution.ids,[])
         }
     }
+    @MainActor func testNamesThatDifferOnlyByUnicodeCaseFoldingAreOneName() async throws {
+        try await withModel { model,_,upstream in
+            model.allBeers = [Beer(id:"w",name:"Weißbier"),Beer(id:"x",name:"Other")]
+            upstream.queue = [("1","WEISSBIER","Nov 28, 2026 @ 04:44:28pm")]
+            await model.refreshQueue()
+            XCTAssertEqual(self.hiddenFromFinder(model),["w"])
+            model.allBeers.append(Beer(id:"W",name:"WEISSBIER"))
+            XCTAssertEqual(self.hiddenFromFinder(model),[],"Weißbier and WEISSBIER share one folded name, so the row is ambiguous")
+        }
+    }
     @MainActor func testTaplistChangeAloneReresolvesTheQueueWithoutANewRead() async throws {
         try await withModel { model,_,upstream in
             upstream.queue = [("1","Late Arrival","Nov 28, 2026 @ 04:44:28pm")]

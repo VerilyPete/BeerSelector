@@ -265,7 +265,7 @@ struct BeerExpandedDetails: View {
     /// Shown in place of an empty description; nil shows nothing.
     var emptyDescription: String? = nil
     var body: some View {
-        if let dateLabel { Text("\(dateLabel): \(beer.displayDate)").font(Robo.mono(10)).foregroundStyle(Robo.textSecondary) }
+        if let dateLabel { Text("\(dateLabel): \(dateLabel == "Added" ? beer.addedDisplayDate : beer.displayDate)").font(Robo.mono(10)).foregroundStyle(Robo.textSecondary) }
         if let emptyDescription, beer.plainDescription.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty {
             Text(emptyDescription).font(Robo.body(14)).foregroundStyle(Robo.textSecondary).accessibilityIdentifier("beer-description-\(beer.id)")
         } else if !beer.brew_description.isEmpty {
