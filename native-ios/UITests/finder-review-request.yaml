@@ -1,0 +1,25 @@
+# Launch on an isolated iPhone simulator with --preview-fixtures --preview-screen operations.
+# Beer 2 has this member's failed saved check-in, so its open Beerfinder card offers
+# REVIEW REQUEST instead of CHECK IN, and the button opens Pending Operations.
+appId: org.verily.FSbeerselector
+---
+- assertVisible:
+    id: operation-card-failed
+- tapOn: "Close"
+- tapOn:
+    id: tab-finder
+- scrollUntilVisible:
+    element:
+      id: beer-name-2
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: beer-name-2
+- assertVisible:
+    id: check-in-2
+    text: "Review saved request for Firestone Walker Parabola"
+- assertNotVisible: "Check in Firestone Walker Parabola"
+- tapOn:
+    id: check-in-2
+- assertVisible:
+    id: operation-card-failed

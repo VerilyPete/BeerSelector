@@ -95,7 +95,9 @@ struct RootView: View {
 struct HomeView: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reducedMotion
     @State private var expandedHomeBeerID: String?
+    @State private var expandedTastingID: String?
     @State private var tabletAsideHeight: CGFloat = 0
     @State private var compactFit = CompactHomeFit(rows:3,roomy:true)
     var body: some View {
@@ -194,10 +196,9 @@ struct HomeView: View {
                                     if model.tastedBeers.isEmpty { Text("Your confirmed tastings will appear here.").font(Robo.body(15)).foregroundStyle(Robo.textSecondary) }
                                     ForEach(Array(BeerFilter().apply(model.tastedBeers,tasted:true).prefix(4).enumerated()),id:\.element.id) { index,beer in
                                         if index > 0 { Divider().overlay(Robo.hairline) }
-                                        VStack(alignment:.leading,spacing:4) {
-                                            Text(beer.brew_name).font(Robo.title(18)).foregroundStyle(Robo.textPrimary)
-                                            Text([beer.brewer,beer.tasted_date].filter { !$0.isEmpty }.joined(separator:" · ")).font(Robo.body(15)).foregroundStyle(Robo.textSecondary)
-                                        }.frame(maxWidth:.infinity,alignment:.leading)
+                                        RecentTastingRow(beer:beer,expanded:expandedTastingID == beer.id) {
+                                            withAnimation(reducedMotion ? nil : .easeInOut(duration:0.2)) { expandedTastingID = expandedTastingID == beer.id ? nil : beer.id }
+                                        }
                                     }
                                 }.frame(maxWidth:.infinity,alignment:.leading)
                             }.padding(16).contentCard()
@@ -272,7 +273,7 @@ struct HomeView: View {
                     ForEach(Array(beers.enumerated()),id:\.element.id) { index, beer in
                         if index > 0 { Divider().overlay(Robo.hairline) }
                         NewOnTapRow(beer:beer,expanded:expandedHomeBeerID == beer.id) {
-                            expandedHomeBeerID = expandedHomeBeerID == beer.id ? nil : beer.id
+                            withAnimation(reducedMotion ? nil : .easeInOut(duration:0.2)) { expandedHomeBeerID = expandedHomeBeerID == beer.id ? nil : beer.id }
                         }
                     }
                 }.padding(.horizontal,14).contentCard()
@@ -281,7 +282,37 @@ struct HomeView: View {
     }
 }
 
-/// A compact New on Tap row: name, arrival day · style · container, and ABV. Tapping shows the description.
+/// A tablet Recent Tastings row. Opening it adds style, container, ABV and the description;
+/// rating stays on the Tasted tab, because it writes member feedback.
+private struct RecentTastingRow: View {
+    let beer: Beer
+    let expanded: Bool
+    let toggle: () -> Void
+    var body: some View {
+        VStack(alignment:.leading,spacing:10) {
+            Button(action:toggle) {
+                HStack(alignment:.top,spacing:8) {
+                    VStack(alignment:.leading,spacing:4) {
+                        Text(beer.brew_name).font(Robo.title(18)).foregroundStyle(Robo.textPrimary)
+                        Text([beer.brewer,beer.tasted_date].filter { !$0.isEmpty }.joined(separator:" · ")).font(Robo.body(15)).foregroundStyle(Robo.textSecondary)
+                    }.frame(maxWidth:.infinity,alignment:.leading)
+                    Image(systemName:"chevron.down").font(.system(size:13,weight:.semibold)).foregroundStyle(Robo.textSecondary)
+                        .rotationEffect(.degrees(expanded ? 180 : 0)).padding(.top,6).accessibilityHidden(true)
+                }.frame(minHeight:44).contentShape(Rectangle())
+            }.buttonStyle(.plain).multilineTextAlignment(.leading)
+                .accessibilityIdentifier("home-tasting-\(beer.id)").accessibilityValue(expanded ? "Expanded" : "Collapsed")
+            if expanded {
+                VStack(alignment:.leading,spacing:8) {
+                    BeerStyleLine(beer:beer,size:13,wraps:true)
+                    if let abv = beer.abv { Text("\(abv.formatted())% ABV").font(Robo.mono(13)).foregroundStyle(Robo.textSecondary) }
+                    BeerExpandedDetails(beer:beer,dateLabel:nil)
+                }.accessibilityElement(children:.contain).accessibilityIdentifier("home-tasting-details-\(beer.id)")
+            }
+        }.frame(maxWidth:.infinity,alignment:.leading)
+    }
+}
+
+/// A compact New on Tap row: name, arrival day · style · container, and ABV. Tapping adds the brewer, full Added date and description.
 private struct NewOnTapRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject var model: AppModel
@@ -301,11 +332,11 @@ private struct NewOnTapRow: View {
             }.buttonStyle(.plain).multilineTextAlignment(.leading)
                 .accessibilityIdentifier("beer-item-\(beer.id)").accessibilityValue(expanded ? "Expanded" : "Collapsed")
             if expanded {
-                if !beer.brew_description.isEmpty {
-                    Text(beer.plainDescription).font(Robo.body(14)).foregroundStyle(Robo.textSecondary).lineSpacing(4)
-                        .accessibilityIdentifier("beer-description-\(beer.id)")
-                }
-                Button("UNTAPPD") { model.openUntappd(beer) }.buttonStyle(BeerControlStyle(appearance:.outline)).accessibilityIdentifier("untappd-\(beer.id)")
+                VStack(alignment:.leading,spacing:10) {
+                    if !beer.brewer.isEmpty { Text(beer.brewer).font(Robo.body(13)).foregroundStyle(Robo.textSecondary) }
+                    BeerExpandedDetails(beer:beer,dateLabel:"Added")
+                    Button("UNTAPPD") { model.openUntappd(beer) }.buttonStyle(BeerControlStyle(appearance:.outline)).accessibilityIdentifier("untappd-\(beer.id)")
+                }.accessibilityElement(children:.contain).accessibilityIdentifier("home-details-\(beer.id)")
             }
         }.padding(.vertical,8)
     }

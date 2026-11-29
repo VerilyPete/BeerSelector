@@ -1,0 +1,15 @@
+# Launch on an isolated iPad simulator with --preview-fixtures --preview-tastings-undated.
+# The flag shows four tastings, one with no tasted date. Its open row shows no
+# date line at all: never the Added date or "Unknown date" in its place.
+appId: org.verily.FSbeerselector
+---
+- tapOn:
+    id: home-tasting-undated
+- assertVisible:
+    id: home-tasting-details-undated
+- assertNotVisible:
+    text: "Added: .*"
+- assertNotVisible:
+    text: "Tasted: .*"
+- assertNotVisible:
+    text: ".*Unknown date.*"

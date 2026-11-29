@@ -141,8 +141,11 @@ struct RewardsScreen: View {
 struct QueueScreen: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.dismiss) var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reducedMotion
     @State private var deletion: QueueEntry?
+    @State private var expandedCID: String?
     var body: some View {
+        let resolution = model.queueResolution
         NavigationStack {
             ScrollView {
                 LazyVStack(spacing:12) {
@@ -172,7 +175,10 @@ struct QueueScreen: View {
                             .frame(maxWidth:.infinity,alignment:.leading).padding(.vertical,4)
                     }
                     ForEach(Array(model.queue.enumerated()),id:\.element.id) { index,entry in
-                        QueueBeerCard(entry:entry,position:index + 1,busy:model.busyIDs.contains(entry.id)) { deletion = entry }
+                        QueueBeerCard(entry:entry,position:index + 1,busy:model.busyIDs.contains(entry.id),beer:resolution.beer(for:entry.id),
+                                      expanded:expandedCID == entry.id,toggle:{
+                            withAnimation(reducedMotion ? nil : .easeInOut(duration:0.2)) { expandedCID = expandedCID == entry.id ? nil : entry.id }
+                        }) { deletion = entry }
                     }
                 }.padding(18).frame(maxWidth:760).frame(maxWidth:.infinity)
             }.refreshable { await model.refreshQueueAndCredits() }.background(Robo.background).foregroundStyle(Robo.text)
@@ -195,54 +201,104 @@ private struct QueueBeerCard: View {
     let entry: QueueEntry
     let position: Int
     let busy: Bool
+    /// The taplist beer this row resolves to, if exactly one matches its name.
+    let beer: Beer?
+    let expanded: Bool
+    let toggle: () -> Void
     let remove: () -> Void
+    @EnvironmentObject var model: AppModel
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let details = QueueEntry.serving(of:entry.name)
-        HStack(alignment:.top,spacing:12) {
-            if !typeSize.isAccessibilitySize {
-                Text(String(format:"%02d",position)).font(Robo.mono(11))
-                    .foregroundStyle(QueueChrome.secondary)
-                    .frame(width:32,height:32)
-                    .background(QueueChrome.background,in:RoundedRectangle(cornerRadius:10))
-                    .overlay(RoundedRectangle(cornerRadius:10).strokeBorder(QueueChrome.metal.opacity(0.4),lineWidth:1))
-                    .padding(.top,2).accessibilityHidden(true)
-            }
-            VStack(alignment:.leading,spacing:10) {
-                Text(details.name).font(Robo.title(17)).foregroundStyle(QueueChrome.text)
-                    .fixedSize(horizontal:false,vertical:true)
-                (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment:.leading,spacing:8)) : AnyLayout(HStackLayout(alignment:.firstTextBaseline,spacing:9))) {
-                    if let container = details.container {
-                        Text(container.uppercased()).font(Robo.mono(9)).tracking(0.6)
-                            .foregroundStyle(Robo.textSecondary).padding(.horizontal,7).padding(.vertical,4)
-                            .overlay(RoundedRectangle(cornerRadius:5).strokeBorder(Color.white.opacity(0.2),lineWidth:1))
-                            .fixedSize(horizontal:!typeSize.isAccessibilitySize,vertical:true)
+        VStack(alignment:.leading,spacing:12) {
+            HStack(alignment:.top,spacing:12) {
+                if !typeSize.isAccessibilitySize {
+                    Text(String(format:"%02d",position)).font(Robo.mono(11))
+                        .foregroundStyle(QueueChrome.secondary)
+                        .frame(width:32,height:32)
+                        .background(QueueChrome.background,in:RoundedRectangle(cornerRadius:10))
+                        .overlay(RoundedRectangle(cornerRadius:10).strokeBorder(QueueChrome.metal.opacity(0.4),lineWidth:1))
+                        .padding(.top,2).accessibilityHidden(true)
+                }
+                if beer != nil {
+                    Button(action:toggle) {
+                        HStack(alignment:.top,spacing:8) {
+                            summary(details)
+                            Image(systemName:"chevron.down").font(.system(size:13,weight:.semibold)).foregroundStyle(QueueChrome.secondary)
+                                .rotationEffect(.degrees(expanded ? 180 : 0)).padding(.top,4).accessibilityHidden(true)
+                        }.frame(minHeight:44).contentShape(Rectangle())
+                    }.buttonStyle(.plain).multilineTextAlignment(.leading)
+                        .accessibilityIdentifier("queue-item-\(entry.id)").accessibilityValue(expanded ? "Expanded" : "Collapsed")
+                        .accessibilityHint(expanded ? "Hides details" : "Shows details")
+                } else {
+                    VStack(alignment:.leading,spacing:10) {
+                        summary(details)
+                        Text("Details unavailable").font(Robo.mono(10)).foregroundStyle(QueueChrome.secondary)
+                    }.accessibilityElement(children:.combine)
+                }
+                Button(action:remove) {
+                    Group {
+                        if busy { ProgressView().tint(QueueChrome.secondary) }
+                        else { Image(systemName:"trash").font(.system(size:16,weight:.medium)).foregroundStyle(Robo.color(0xDB8F91)) }
                     }
-                    Text(entry.date.isEmpty ? "Date unavailable" : entry.date)
-                        .font(Robo.mono(10)).foregroundStyle(QueueChrome.secondary)
-                        .fixedSize(horizontal:false,vertical:true)
-                }
-            }.frame(maxWidth:.infinity,alignment:.leading)
-                .accessibilityElement(children:.combine)
-            Button(action:remove) {
-                Group {
-                    if busy { ProgressView().tint(QueueChrome.secondary) }
-                    else { Image(systemName:"trash").font(.system(size:16,weight:.medium)).foregroundStyle(Robo.color(0xDB8F91)) }
-                }
-                .frame(width:32,height:32)
-                .background(Robo.color(0x241C20),in:RoundedRectangle(cornerRadius:9))
-                .overlay(RoundedRectangle(cornerRadius:9).strokeBorder(Robo.color(0x614044).opacity(0.6),lineWidth:1))
-                .frame(width:44,height:44).contentShape(Rectangle())
-            }.buttonStyle(.plain).disabled(busy)
-                .accessibilityLabel("Delete \(entry.name) from queue")
-                .accessibilityHint("Asks for confirmation")
-                .accessibilityValue(busy ? "Removing" : "")
-                .accessibilityIdentifier("queue-delete-\(entry.id)")
+                    .frame(width:32,height:32)
+                    .background(Robo.color(0x241C20),in:RoundedRectangle(cornerRadius:9))
+                    .overlay(RoundedRectangle(cornerRadius:9).strokeBorder(Robo.color(0x614044).opacity(0.6),lineWidth:1))
+                    .frame(width:44,height:44).contentShape(Rectangle())
+                }.buttonStyle(.plain).disabled(busy)
+                    .accessibilityLabel("Delete \(entry.name) from queue")
+                    .accessibilityHint("Asks for confirmation")
+                    .accessibilityValue(busy ? "Removing" : "")
+                    .accessibilityIdentifier("queue-delete-\(entry.id)")
+            }
+            if expanded, let beer {
+                QueueBeerDetails(beer:beer,tag:details.container).accessibilityIdentifier("queue-details-\(entry.id)")
+            }
         }
         .padding(14)
         .contentCard()
+        .accessibilityElement(children:.contain)
         .accessibilityIdentifier("queue-card-\(entry.id)")
+    }
+    private func summary(_ details: (name: String, container: String?)) -> some View {
+        VStack(alignment:.leading,spacing:10) {
+            Text(details.name).font(Robo.title(17)).foregroundStyle(QueueChrome.text)
+                .fixedSize(horizontal:false,vertical:true)
+            (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment:.leading,spacing:8)) : AnyLayout(HStackLayout(alignment:.firstTextBaseline,spacing:9))) {
+                if let container = details.container {
+                    Text(container.uppercased()).font(Robo.mono(9)).tracking(0.6)
+                        .foregroundStyle(Robo.textSecondary).padding(.horizontal,7).padding(.vertical,4)
+                        .overlay(RoundedRectangle(cornerRadius:5).strokeBorder(Color.white.opacity(0.2),lineWidth:1))
+                        .fixedSize(horizontal:!typeSize.isAccessibilitySize,vertical:true)
+                }
+                Text(entry.date.isEmpty ? "Date unavailable" : entry.date)
+                    .font(Robo.mono(10)).foregroundStyle(QueueChrome.secondary)
+                    .fixedSize(horizontal:false,vertical:true)
+            }
+        }.frame(maxWidth:.infinity,alignment:.leading)
+    }
+}
+/// What a resolved queue row adds when it opens: only what the row doesn't already show.
+private struct QueueBeerDetails: View {
+    let beer: Beer
+    /// The row's own container tag, from a "(BTL)"-style suffix.
+    let tag: String?
+    @EnvironmentObject var model: AppModel
+    var body: some View {
+        VStack(alignment:.leading,spacing:10) {
+            Divider().overlay(Robo.hairline)
+            if !beer.brewer.isEmpty { Text(beer.brewer).font(Robo.body(13)).foregroundStyle(Robo.textSecondary) }
+            BeerStyleLine(beer:beer,container:!Self.tagRepeats(tag,container:beer.brew_container),wraps:true)
+            if let abv = beer.abv { Text("\(abv.formatted())% ABV").font(Robo.mono(10)).foregroundStyle(Robo.textSecondary) }
+            BeerExpandedDetails(beer:beer,dateLabel:"Added")
+            Button("UNTAPPD") { model.openUntappd(beer) }.buttonStyle(BeerControlStyle(appearance:.outline)).accessibilityIdentifier("untappd-\(beer.id)")
+        }.accessibilityElement(children:.contain)
+    }
+    /// "Can" repeats a CAN tag; "16oz Draft" adds the serving size to a DRAFT tag.
+    static func tagRepeats(_ tag: String?, container: String) -> Bool {
+        guard let tag else { return false }
+        return tag.caseInsensitiveCompare(container) == .orderedSame
     }
 }
 
@@ -253,27 +309,51 @@ struct OperationsScreen: View {
     @State private var retry: PendingOperation?
     @State private var removal: PendingOperation?
     @State private var confirmClear = false
+    @State private var expandedID: String?
+    @Environment(\.accessibilityReduceMotion) private var reducedMotion
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing:12) {
                     if model.operations.isEmpty { Text("No pending operations").font(Robo.title()).padding(40) }
                     ForEach(model.operations) { operation in
+                        let title = operation.payload["beerName"] ?? operation.payload["rewardType"] ?? operation.type
+                        let beer = model.operationBeer(operation)
+                        let expanded = beer != nil && expandedID == operation.id
                         VStack(alignment:.leading,spacing:0) {
                             VStack(alignment:.leading,spacing:8) {
-                                Text(operation.payload["beerName"] ?? operation.payload["rewardType"] ?? operation.type).font(Robo.title(15)).foregroundStyle(Robo.textPrimary)
+                                if beer != nil {
+                                    Button {
+                                        withAnimation(reducedMotion ? nil : .easeInOut(duration:0.2)) { expandedID = expandedID == operation.id ? nil : operation.id }
+                                    } label: {
+                                        HStack(alignment:.top,spacing:8) {
+                                            Text(title).font(Robo.title(15)).foregroundStyle(Robo.textPrimary).frame(maxWidth:.infinity,alignment:.leading)
+                                            Image(systemName:"chevron.down").font(.system(size:13,weight:.semibold)).foregroundStyle(Robo.textSecondary)
+                                                .rotationEffect(.degrees(expanded ? 180 : 0)).accessibilityHidden(true)
+                                        }.frame(minHeight:44).contentShape(Rectangle())
+                                    }.buttonStyle(.plain).multilineTextAlignment(.leading)
+                                        .accessibilityIdentifier("operation-item-\(operation.id)").accessibilityValue(expanded ? "Expanded" : "Collapsed")
+                                } else {
+                                    Text(title).font(Robo.title(15)).foregroundStyle(Robo.textPrimary)
+                                }
                                 Text("\(operation.status.uppercased()) · \(operation.retryCount) retries").font(Robo.mono()).foregroundStyle(Robo.amber)
                                 Text(Date(timeIntervalSince1970:operation.timestamp / 1000).formatted()).font(Robo.mono()).foregroundStyle(Robo.textSecondary)
                                 if let store = operation.payload["storeName"] { Text("Location: " + store).font(Robo.mono()).foregroundStyle(Robo.textSecondary) }
                                 if let restriction = model.operationRestriction(operation) { Text(restriction).font(Robo.body(13)).foregroundStyle(Robo.amber) }
                                 if let error = operation.error { Text(error).font(Robo.body(13)).foregroundStyle(Robo.textSecondary) }
+                                if expanded, let beer {
+                                    OperationBeerDetails(beer:beer,title:title).accessibilityIdentifier("operation-details-\(operation.id)")
+                                }
                                 (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment:.leading,spacing:12)) : AnyLayout(HStackLayout())) {
                                     Button("RETRY") { retry = operation }.buttonStyle(RoboButtonStyle()).disabled(model.offline || model.processing || model.operationRestriction(operation) != nil)
                                         .opacity(model.offline || model.processing || model.operationRestriction(operation) != nil ? 0.45 : 1)
+                                        .accessibilityIdentifier("operation-retry-\(operation.id)")
                                     Button("REMOVE") { removal = operation }.buttonStyle(RoboButtonStyle(color:Robo.red)).disabled(model.processing || operation.status == "retrying")
+                                        .accessibilityIdentifier("operation-remove-\(operation.id)")
                                 }
                             }
                         }.padding(14).frame(maxWidth:.infinity,alignment:.leading).contentCard()
+                            .accessibilityElement(children:.contain).accessibilityIdentifier("operation-card-\(operation.id)")
                     }
                 }.padding(18).frame(maxWidth:760).frame(maxWidth:.infinity)
             }.background(Robo.background).foregroundStyle(Robo.text).navigationTitle("Pending Operations").navigationBarTitleDisplayMode(.inline)
@@ -291,5 +371,23 @@ struct OperationsScreen: View {
                     if let operation = removal { Button("Remove",role:.destructive) { model.removeOperation(operation.id); removal = nil } }
                 }
         }.tint(Robo.cyan).noticeAlert(.operations,model:model,blocked:confirmClear || retry != nil || removal != nil)
+    }
+}
+
+/// The beer behind a saved check-in. Its name shows only when the saved title differs.
+private struct OperationBeerDetails: View {
+    let beer: Beer
+    let title: String
+    @EnvironmentObject var model: AppModel
+    var body: some View {
+        VStack(alignment:.leading,spacing:10) {
+            Divider().overlay(Robo.hairline)
+            if beer.brew_name != title { Text(beer.brew_name).font(Robo.title(14)).foregroundStyle(Robo.textPrimary) }
+            if !beer.brewer.isEmpty { Text(beer.brewer).font(Robo.body(13)).foregroundStyle(Robo.textSecondary) }
+            BeerStyleLine(beer:beer,wraps:true)
+            if let abv = beer.abv { Text("\(abv.formatted())% ABV").font(Robo.mono(10)).foregroundStyle(Robo.textSecondary) }
+            BeerExpandedDetails(beer:beer,dateLabel:"Added")
+            Button("UNTAPPD") { model.openUntappd(beer) }.buttonStyle(BeerControlStyle(appearance:.outline)).accessibilityIdentifier("untappd-\(beer.id)")
+        }.accessibilityElement(children:.contain)
     }
 }

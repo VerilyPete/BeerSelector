@@ -12,6 +12,53 @@ final class PreviewFixtureTests: XCTestCase {
         return model
     }
 
+    private func queueExclusions(_ model: AppModel) -> (finder: Set<String>, suggestions: Set<String>) {
+        let taplist = Set(model.allBeers.map(\.id))
+        return (taplist.subtracting(model.untasted.map(\.id)),model.recommendationExcludedIDs.intersection(taplist))
+    }
+
+    func testDefaultMemberFixtureQueuesOnlyBellsTwoHearted() throws {
+        let model = try fixture([])
+        XCTAssertEqual(queueExclusions(model).finder,["1"])
+        XCTAssertEqual(queueExclusions(model).suggestions,["1"])
+    }
+
+    func testStyledQueueFixtureExcludesExactlyItsResolvedBeers() throws {
+        let (finder,suggestions) = queueExclusions(try fixture(["--preview-queue-style"]))
+        XCTAssertEqual(finder,["1","4"],"q2's vintage name matches no taplist beer")
+        XCTAssertEqual(suggestions,["1","4"])
+    }
+
+    func testEmptyQueueFixtureExcludesNothing() throws {
+        let (finder,suggestions) = queueExclusions(try fixture(["--preview-queue-state","empty"]))
+        XCTAssertEqual(finder,[]); XCTAssertEqual(suggestions,[])
+    }
+
+    func testUndatedTastingsFlagShowsFourTastingsWithoutTouchingSavedHistory() throws {
+        let storage = FileManager.default.temporaryDirectory.appendingPathComponent("native-preview")
+        try? FileManager.default.removeItem(at:storage)
+        let baseline = try fixture([])
+        try FileManager.default.removeItem(at:storage)
+        // A fresh installation whose first launch is the flagged one.
+        let flagged = try fixture(["--preview-tastings-undated"])
+        XCTAssertEqual(flagged.tastedBeers.count,4)
+        XCTAssertEqual(flagged.tastedBeers.filter { $0.tasted_date.isEmpty }.map(\.id),["undated"])
+        let after = try fixture([])
+        XCTAssertEqual(after.tastedBeers.map(\.id),baseline.tastedBeers.map(\.id),"The Tasted tab keeps its 83 fixture tastings")
+        XCTAssertEqual(after.recentTastings.map(\.id),baseline.recentTastings.map(\.id),"Suggestions history is unchanged")
+        XCTAssertEqual(after.tastedBeers.count,83)
+    }
+
+    func testOnlyOwnedCheckInsForBeersOnTapShowDetails() throws {
+        let model = try fixture(["--preview-screen","operations"])
+        let resolved = model.operations.compactMap { operation in model.operationBeer(operation).map { (operation.id,$0.id) } }
+        XCTAssertEqual(resolved.map(\.0),["failed","on-tap"])
+        XCTAssertEqual(resolved.map(\.1),["2","3"])
+        XCTAssertEqual(Set(model.operations.map(\.id)),["foreign","failed","foreign-member","reward","no-beer","off-tap","on-tap"])
+        let offTap = try XCTUnwrap(model.operations.first { $0.id == "off-tap" })
+        XCTAssertNil(model.operationRestriction(offTap),"A beer leaving the taplist never blocks RETRY")
+    }
+
     func testSuggestionModeFlagForcesEachMode() throws {
         let cases: [(String,SuggestionMode)] = [
             ("apple-intelligence",.appleIntelligence), ("local-matching",.localMatching), ("off",.off),

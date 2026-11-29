@@ -17,11 +17,22 @@ extension AppModel {
         for (index,e) in examples.enumerated() {
             var b = Beer(id:String(index+1),name:e.0); b.brewer = e.1; b.brew_style = e.2; b.brew_container = e.3; b.abv = e.4 > 0 ? e.4 : nil; b.brewer_loc = "United States"; b.added_date = String(Int(Date().timeIntervalSince1970) - [0,1,3,6,6,40,2][index] * 86_400); b.brew_description = "A distinctive beer selected for the Flying Saucer taplist. Explore its aroma, character, and finish."; b.container_type = b.inferredContainer; beers.append(b)
         }
+        if arguments.contains("--preview-queue-packaged") {
+            // Packaging stays in the taplist name; the queue row's tag repeats it.
+            beers[4].brew_name = "Founders All Day IPA (CAN)"
+            beers[2].brew_name = "Sierra Nevada Pale Ale (Draft)"; beers[2].brew_container = "16oz Draft"
+        }
+        if let id = Self.argument("--preview-empty-description",in:arguments), let index = beers.firstIndex(where:{ $0.id == id }) {
+            beers[index].brew_description = "<p>&nbsp;</p>"
+        }
         var tasted: [Beer] = []
         // Pairs share a tasting date and ABVs repeat, with unknowns, so every sort order and tie is visible.
         let tastedFormat = DateFormatter(); tastedFormat.locale = Locale(identifier:"en_US_POSIX"); tastedFormat.dateFormat = "MM/dd/yyyy"
         let tastedABVs: [Double?] = [4.5,5.0,5.0,6.2,7.5,nil,9.1]
         for index in 0..<83 { var b = Beer(id:"tasted-\(index)",name:"Tasted Brew \(index+1)"); b.brewer = "Flying Saucer"; b.tasted_date = tastedFormat.string(from:Date().addingTimeInterval(-Double(index / 2) * 86_400)); b.brew_style = "IPA"; b.brew_container = "Draft"; b.abv = tastedABVs[index % tastedABVs.count]; b.container_type = "pint"; tasted.append(b) }
+        // The newest tasting has a description; its neighbour's is markup with nothing to read.
+        tasted[0].brew_description = "A crisp house IPA with grapefruit peel and a dry, piney finish."
+        tasted[1].brew_description = "<p>&nbsp;</p>"
         let member = sessionFixture != "visitor"
         try db?.transaction {
             try db?.replaceBeers(beers); try db?.replaceBeers(member ? tasted : [],tasted:true)
@@ -29,11 +40,16 @@ extension AppModel {
                                              Reward(id:"r3",type:"Birthday Pint",redeemed:false)] : [])
             try db?.setPreference("all_beers_api_url","preview://taplist"); try db?.setPreference("my_beers_api_url","preview://member"); try db?.setPreference("is_visitor_mode",member ? "false" : "true")
         }
-        queue = member ? [QueueEntry(id:"q1",name:"Bell's Two Hearted (Draft)",date:"Sep 10, 2026")] : []
+        queue = member ? [QueueEntry(id:"q1",name:"Bell's Two Hearted",date:"Sep 10, 2026")] : []
         queueLoaded = true; queueError = nil; loadingQueue = false
         rewardsLoaded = true; rewardsError = nil; rewardsNotice = nil
-        queuedBeerIDs = member ? ["1"] : []
         try reload(); loading = false; showSettings = false
+        if member, arguments.contains("--preview-tastings-undated") {
+            // In memory only: reload() never reseeds a database it already seeded, so writing
+            // this short history would outlive the flagged launch.
+            var undated = Beer(id:"undated",name:"Undated Tasting"); undated.brewer = "Flying Saucer"; undated.brew_style = "Porter"; undated.brew_container = "Draft"; undated.abv = 5.8; undated.container_type = "pint"
+            tastedBeers = Array(tastedBeers.prefix(3)) + [undated]
+        }
         if sessionFixture == "first-run" { session = nil }
         if arguments.contains("--preview-recommendations") {
             UserDefaults.standard.set(true,forKey:"recommendations_enabled")
@@ -62,10 +78,15 @@ extension AppModel {
         }
         if arguments.contains("--preview-queue-style") {
             queue = [
-                QueueEntry(id:"q1",name:"Bell's Two Hearted (Draft)",date:"Sep 12, 2026 · 12:51pm"),
+                QueueEntry(id:"q1",name:"Bell's Two Hearted",date:"Sep 12, 2026 · 12:51pm"),
                 QueueEntry(id:"q2",name:"Firestone Walker Parabola (2026) (BTL)",date:"Sep 12, 2026 · 12:52pm"),
-                QueueEntry(id:"q3",name:"Weihenstephaner Hefeweissbier (Draft)",date:"Sep 12, 2026 · 12:53pm")
+                QueueEntry(id:"q3",name:"Weihenstephaner Hefeweissbier",date:"Sep 12, 2026 · 12:53pm"),
+                QueueEntry(id:"q4",name:"Bell's Two Hearted",date:"Sep 12, 2026 · 12:54pm")
             ]
+            if arguments.contains("--preview-queue-packaged") {
+                queue += [QueueEntry(id:"q5",name:"Founders All Day IPA (CAN)",date:"Sep 12, 2026 · 12:55pm"),
+                          QueueEntry(id:"q6",name:"Sierra Nevada Pale Ale (Draft)",date:"Sep 12, 2026 · 12:56pm")]
+            }
         }
         if let index = arguments.firstIndex(of:"--preview-queue-state"), arguments.indices.contains(index+1) {
             switch arguments[index+1] {
@@ -120,7 +141,12 @@ extension AppModel {
             case "operations":
                 operations = [
                     PendingOperation(id:"foreign",type:"CHECK_IN_BEER",payload:["beerId":"1","beerName":"Saved at another location","memberId":"preview","storeId":"other","storeName":"Other Flying Saucer"],timestamp:Date().timeIntervalSince1970 * 1000,retryCount:0,status:"pending",error:nil),
-                    PendingOperation(id:"failed",type:"CHECK_IN_BEER",payload:["beerId":"2","beerName":"Request needs review","memberId":"preview","storeId":"preview","storeName":"Fort Worth"],timestamp:Date().timeIntervalSince1970 * 1000,retryCount:3,status:"failed",error:"Check-in could not be confirmed.")
+                    PendingOperation(id:"failed",type:"CHECK_IN_BEER",payload:["beerId":"2","beerName":"Request needs review","memberId":"preview","storeId":"preview","storeName":"Fort Worth"],timestamp:Date().timeIntervalSince1970 * 1000,retryCount:3,status:"failed",error:"Check-in could not be confirmed."),
+                    PendingOperation(id:"foreign-member",type:"CHECK_IN_BEER",payload:["beerId":"1","beerName":"Saved by another member","memberId":"someone-else","storeId":"preview","storeName":"Fort Worth"],timestamp:Date().timeIntervalSince1970 * 1000,retryCount:0,status:"pending",error:nil),
+                    PendingOperation(id:"reward",type:"QUEUE_REWARD",payload:["beerId":"4","rewardType":"UFO Club Reward","memberId":"preview","storeId":"preview","storeName":"Fort Worth"],timestamp:Date().timeIntervalSince1970 * 1000,retryCount:0,status:"failed",error:nil),
+                    PendingOperation(id:"no-beer",type:"CHECK_IN_BEER",payload:["beerName":"Saved without a beer ID","memberId":"preview","storeId":"preview","storeName":"Fort Worth"],timestamp:Date().timeIntervalSince1970 * 1000,retryCount:0,status:"failed",error:nil),
+                    PendingOperation(id:"off-tap",type:"CHECK_IN_BEER",payload:["beerId":"999","beerName":"Rotated Off Tap IPA","memberId":"preview","storeId":"preview","storeName":"Fort Worth"],timestamp:Date().timeIntervalSince1970 * 1000,retryCount:1,status:"failed",error:"Check-in could not be confirmed."),
+                    PendingOperation(id:"on-tap",type:"CHECK_IN_BEER",payload:["beerId":"3","beerName":"Sierra Nevada Pale Ale","memberId":"preview","storeId":"preview","storeName":"Fort Worth"],timestamp:Date().timeIntervalSince1970 * 1000,retryCount:1,status:"failed",error:"Check-in could not be confirmed.")
                 ]
                 showOperations = true
             default: tab = .home

@@ -189,8 +189,10 @@ struct RecommendationsScreen: View {
             Text(suggestion.reason).font(Robo.body(14)).foregroundStyle(QueueChrome.secondary)
                 .fixedSize(horizontal:false,vertical:true)
             if expanded.contains(beer.id) {
-                Text(beer.plainDescription.isEmpty ? "No description available." : beer.plainDescription)
-                    .font(Robo.body(13)).foregroundStyle(QueueChrome.secondary).fixedSize(horizontal:false,vertical:true)
+                VStack(alignment:.leading,spacing:8) {
+                    BeerExpandedDetails(beer:beer,dateLabel:"Added",emptyDescription:"No description available.")
+                }.fixedSize(horizontal:false,vertical:true)
+                    .accessibilityElement(children:.contain).accessibilityIdentifier("recommendation-expanded-\(beer.id)")
             }
             if let outcome {
                 Text(outcome.rawValue).font(Robo.mono(12)).foregroundStyle(outcome == .added ? QueueChrome.cyan : Robo.amber)
@@ -218,7 +220,7 @@ struct RecommendationsScreen: View {
     private func detailsButton(_ beer: Beer) -> some View {
         Button(expanded.contains(beer.id) ? "Hide details" : "Details") {
             if expanded.contains(beer.id) { expanded.remove(beer.id) } else { expanded.insert(beer.id) }
-        }.buttonStyle(BeerControlStyle()).accessibilityLabel("Details for \(beer.brew_name)")
+        }.buttonStyle(BeerControlStyle()).accessibilityLabel("Details for \(beer.brew_name)").accessibilityValue(expanded.contains(beer.id) ? "Expanded" : "Collapsed").accessibilityIdentifier("recommendation-details-\(beer.id)")
     }
 }
 

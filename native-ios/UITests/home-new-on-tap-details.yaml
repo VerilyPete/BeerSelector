@@ -1,0 +1,37 @@
+# Launch on an isolated iPhone simulator with --preview-fixtures --preview-suggestions off.
+# An open New on Tap row adds only what its summary line doesn't show: the
+# brewer and the full Added date. Closing it returns Home to its fitted layout.
+appId: org.verily.FSbeerselector
+---
+- assertVisible:
+    id: home-fixed
+- tapOn:
+    id: beer-item-1
+- assertVisible:
+    id: home-details-1
+- assertVisible:
+    id: beer-item-1
+    text: "Expanded"
+- assertVisible:
+    text: "Bell's Brewery"
+    childOf:
+      id: home-details-1
+- assertVisible:
+    text: 'Added: .*[0-9]{4}.*'
+    childOf:
+      id: home-details-1
+- assertVisible:
+    id: beer-description-1
+- assertVisible:
+    id: untappd-1
+- tapOn:
+    id: beer-item-1
+- assertNotVisible:
+    id: home-details-1
+- assertVisible:
+    id: beer-item-1
+    text: "Collapsed"
+    childOf:
+      id: home-new-on-tap
+- assertVisible:
+    id: home-fixed

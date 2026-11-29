@@ -49,7 +49,6 @@ final class AppModel: ObservableObject {
     var recommendationExcludedIDs: Set<String> {
         Set(tastedBeers.map(\.id)).union(RecommendationRules.dislikedIDs(in:allBeers,feedback:beerFeedback)).union(queuedBeerIDs).union(busyIDs)
             .union(operations.filter { ownsOperation($0) }.compactMap { $0.payload["beerId"] })
-            .union(allBeers.filter { beer in queue.contains { $0.name.localizedCaseInsensitiveContains(beer.brew_name) } }.map(\.id))
     }
     func setBeerRating(_ beer: Beer, rating: BeerRating, account: String?) {
         guard let account, account == recommendationAccount, let db,
@@ -105,7 +104,10 @@ final class AppModel: ObservableObject {
     @Published var tastedBeers: [Beer] = []
     @Published var rewards: [Reward] = []
     @Published var queue: [QueueEntry] = []
-    @Published var queuedBeerIDs: Set<String> = []
+    /// Beers Saucer accepted since the last successful queue read, before their rows appear.
+    @Published private(set) var acceptedQueueIDs: Set<String> = []
+    var queueResolution: QueueResolution { QueueNames.resolve(queue:queue,taplist:allBeers) }
+    var queuedBeerIDs: Set<String> { acceptedQueueIDs.union(queueResolution.ids) }
     @Published var operations: [PendingOperation] = []
     @Published var loading = true
     @Published var refreshing = false
@@ -252,12 +254,18 @@ final class AppModel: ObservableObject {
         }
         return nil
     }
+    /// The taplist beer behind this member's saved check-in. Never decides RETRY or REMOVE.
+    func operationBeer(_ operation: PendingOperation) -> Beer? {
+        guard ownsOperation(operation), operation.type == "CHECK_IN_BEER", let id = operation.payload["beerId"] else { return nil }
+        return allBeers.first { $0.id == id }
+    }
     func hasSavedCheckIn(_ beerID: String) -> Bool {
         operations.contains { ownsOperation($0) && $0.type == "CHECK_IN_BEER" && $0.payload["beerId"] == beerID }
     }
     var untasted: [Beer] {
         let pending = Set(operations.filter { ownsOperation($0) && $0.type == "CHECK_IN_BEER" && ["pending","retrying"].contains($0.status) }.compactMap { $0.payload["beerId"] })
-        return BeerFilter.untasted(all:allBeers,tasted:tastedBeers).filter { !queuedBeerIDs.contains($0.id) && !pending.contains($0.id) }
+        let queued = queuedBeerIDs
+        return BeerFilter.untasted(all:allBeers,tasted:tastedBeers).filter { !queued.contains($0.id) && !pending.contains($0.id) }
     }
     init(api: BeerAPI = BeerAPI(), credentials: CredentialStore = CredentialStore(), monitorConnectivity: Bool = true) {
         self.api = api
@@ -278,7 +286,7 @@ final class AppModel: ObservableObject {
     }
     deinit { monitor.cancel(); enrichmentTask?.cancel() }
     #if DEBUG
-    func invalidatePreviewWork() { epoch = UUID() }
+    func invalidatePreviewWork() { epoch = UUID(); acceptedQueueIDs = [] }
     #endif
     func start() async {
         guard !started else { return }; started = true
@@ -307,7 +315,7 @@ final class AppModel: ObservableObject {
     func restoreCredentials() throws {
         guard let db else { throw BeerError.storage("Database is not open") }
         guard try db.preference("native_account_transition") == nil else {
-            session = nil; cookies = [:]; tastedBeers = []; rewards = []; queue = []; queuedBeerIDs = []
+            session = nil; cookies = [:]; tastedBeers = []; rewards = []; queue = []; acceptedQueueIDs = []
             throw BeerError.storage("An account change was interrupted. Please sign in again.")
         }
         let loaded = try credentials.load()
@@ -695,7 +703,7 @@ final class AppModel: ObservableObject {
                     // Leave the persistent transition marker in place until a full
                     // login succeeds. Do not expose either member's state meanwhile.
                     epoch = UUID(); refreshing = false
-                    session = nil; cookies = [:]; tastedBeers = []; rewards = []; queue = []; queuedBeerIDs = []; missedCredits = []
+                    session = nil; cookies = [:]; tastedBeers = []; allBeers = []; rewards = []; queue = []; acceptedQueueIDs = []; missedCredits = []
                     notice = nil; showSettings = true; showLogin = true
                     await endAccountActivities()
                     throw BeerError.storage("Account recovery could not finish. Please sign in again.")
@@ -703,9 +711,9 @@ final class AppModel: ObservableObject {
                 throw error
             }
             let committedEpoch = epoch
-            if session?.identity != next.identity { tastedBeers = [] }
+            if session?.identity != next.identity { tastedBeers = []; allBeers = [] }
+            queue = []; acceptedQueueIDs = []; missedCredits = []
             session = next; cookies = visitor ? [:] : values
-            queue = []; queuedBeerIDs = []; missedCredits = []
             let previousCleanup = accountCleanupTask
             let cleanup = Task { @MainActor () -> [String] in
                 if let previousCleanup { _ = await previousCleanup.value }
@@ -750,7 +758,7 @@ final class AppModel: ObservableObject {
                 do { try db.transaction { try db.recordQueue(next,account:account,seenAt:now()) }; try updateMissedCredits() }
                 catch { self.error = "Couldn’t save your queue history: " + error.localizedDescription }
             }
-            queuedBeerIDs = Set(next.compactMap { entry in allBeers.first { entry.name.contains($0.brew_name) || $0.brew_name.contains(entry.name) }?.id })
+            acceptedQueueIDs = []
             if let activityUpdate { await activityUpdate(member,next) }
             else { await liveActivity.update(member:member,queue:next) }
         } catch { if token == epoch, !Diagnostics.isCancellation(error) { queueError = "Couldn’t refresh your queue. Please try again." } }
@@ -846,7 +854,7 @@ final class AppModel: ObservableObject {
                         do { try db.updateChoice(id:choiceID,account:account,beerID:beerID,outcome:.added) }
                         catch { self.error = error.localizedDescription }
                     }
-                    queuedBeerIDs.insert(beerID)
+                    acceptedQueueIDs.insert(beerID)
                     if operationID == nil { notice = "\(name) has been added to your queue!" }
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
                 } catch {
@@ -938,7 +946,7 @@ final class AppModel: ObservableObject {
     @discardableResult func logout() async -> LogoutOutcome {
         if previewMode { session = nil; allBeers = []; tastedBeers = []; rewards = []; queue = []; showSettings = true; return (true,true) }
         let old = session; let saved = cookies
-        epoch = UUID(); refreshing = false; session = nil; cookies = [:]; queue = []; queuedBeerIDs = []; tastedBeers = []; rewards = []; missedCredits = []
+        epoch = UUID(); refreshing = false; session = nil; cookies = [:]; queue = []; acceptedQueueIDs = []; tastedBeers = []; rewards = []; missedCredits = []
         let token = epoch
         let previousCleanup = accountCleanupTask
         let cleanup = Task { @MainActor () -> (failures: [String], credentialsCleared: Bool) in

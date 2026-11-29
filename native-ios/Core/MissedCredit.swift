@@ -11,6 +11,26 @@ extension QueueEntry {
     }
 }
 
+/// Queue rows carry no beer ID, so a row names a taplist beer only when its
+/// cleaned name equals exactly one taplist name. Never a substring: Saucer's
+/// taplist nests names such as "Duvel", "Duvel 666" and "Duvel 666 (BTL)".
+struct QueueResolution: Equatable {
+    var beers: [String: Beer] = [:]
+    var ids: Set<String> { Set(beers.values.map(\.id)) }
+    func beer(for cid: String) -> Beer? { beers[cid] }
+}
+enum QueueNames {
+    /// Unicode case folding, so "Weißbier" and "WEISSBIER" are one name.
+    static func key(_ name: String) -> String { BeerName.clean(name).folding(options:.caseInsensitive,locale:Locale(identifier:"en_US_POSIX")) }
+    static func resolve(queue: [QueueEntry], taplist: [Beer]) -> QueueResolution {
+        guard !queue.isEmpty else { return QueueResolution() }
+        let index = Dictionary(grouping:taplist) { key($0.brew_name) }
+        return QueueResolution(beers:queue.reduce(into:[:]) { beers, entry in
+            if let matches = index[key(entry.name)], matches.count == 1 { beers[entry.id] = matches[0] }
+        })
+    }
+}
+
 /// A queue entry as first observed by this device. The upstream queue forgets
 /// uncredited beers after about a day, so this log is the member's only record.
 struct CreditLogEntry: Equatable, Identifiable {

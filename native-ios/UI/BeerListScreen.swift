@@ -220,18 +220,14 @@ struct BeerCard: View {
                                     Text(brewerLine).lineLimit(textLines)
                                 }
                             }.font(Robo.body(large ? 15 : 13)).foregroundStyle(Robo.textSecondary)
-                            Text([beer.brew_style,beer.brew_container].filter { !$0.isEmpty }.joined(separator:" · ")).font(Robo.mono(large ? 13 : 10)).foregroundStyle(Robo.textSecondary).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                            BeerStyleLine(beer:beer,size:large ? 13 : 10)
                         }.frame(maxWidth:.infinity,alignment:.leading)
                         if let abv = beer.abv { Text("\(abv.formatted())%").font(Robo.mono(large ? 14 : 11).weight(.bold)).foregroundStyle(Robo.textPrimary).padding(.horizontal,8).padding(.vertical,4).frame(minHeight:28).overlay(RoundedRectangle(cornerRadius:8).strokeBorder(Color.white.opacity(0.2),lineWidth:1)) }
                     }.frame(minHeight:46).contentShape(Rectangle())
                 }.buttonStyle(.plain).multilineTextAlignment(.leading).accessibilityIdentifier("beer-item-\(beer.id)").accessibilityValue(expanded ? "Expanded" : "Collapsed")
                 if expanded {
                     Divider().overlay(Robo.hairline)
-                    if beer.tasted_date.isEmpty { Text("\(dateLabel): \(beer.displayDate)").font(Robo.mono(10)).foregroundStyle(Robo.textSecondary) }
-                    if !beer.brew_description.isEmpty {
-                        Text("Description").font(Robo.title(13)).foregroundStyle(Robo.textPrimary)
-                        Text(beer.plainDescription).font(Robo.body(14)).foregroundStyle(Robo.textSecondary).lineSpacing(4).accessibilityIdentifier("beer-description-\(beer.id)")
-                    }
+                    BeerExpandedDetails(beer:beer,dateLabel:beer.tasted_date.isEmpty ? dateLabel : nil)
                     if dateLabel == "Tasted", model.isMember { BeerFeedbackControls(beer:beer) }
                     HStack {
                         if checkIn {
@@ -248,6 +244,37 @@ struct BeerCard: View {
     private var textLines: Int? { expanded || typeSize.isAccessibilitySize ? nil : 1 }
     private var arrival: String? { large && beer.tasted_date.isEmpty ? beer.arrivalLabel() : nil }
     private var glyph: String { ["tulip":"\u{f000}","pint":"\u{f001}","can":"\u{f002}","bottle":"\u{f003}","flight":"\u{f004}"][beer.container_type ?? ""] ?? "?" }
+}
+
+/// Style and container, as every beer summary shows them.
+struct BeerStyleLine: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let beer: Beer
+    var size: CGFloat = 10
+    var container = true
+    /// Opened details wrap; a card's header stays on one line.
+    var wraps = false
+    var body: some View {
+        Text([beer.brew_style,container ? beer.brew_container : ""].filter { !$0.isEmpty }.joined(separator:" · "))
+            .font(Robo.mono(size)).foregroundStyle(Robo.textSecondary).lineLimit(wraps || typeSize.isAccessibilitySize ? nil : 1)
+    }
+}
+/// The date line and description a beer card reveals when it opens.
+struct BeerExpandedDetails: View {
+    let beer: Beer
+    /// Nil leaves the date line out.
+    let dateLabel: String?
+    /// Shown in place of an empty description; nil shows nothing.
+    var emptyDescription: String? = nil
+    var body: some View {
+        if let dateLabel { Text("\(dateLabel): \(dateLabel == "Added" ? beer.addedDisplayDate : beer.displayDate)").font(Robo.mono(10)).foregroundStyle(Robo.textSecondary) }
+        if let description = beer.visibleDescription {
+            Text("Description").font(Robo.title(13)).foregroundStyle(Robo.textPrimary)
+            Text(description).font(Robo.body(14)).foregroundStyle(Robo.textSecondary).lineSpacing(4).accessibilityIdentifier("beer-description-\(beer.id)")
+        } else if let emptyDescription {
+            Text(emptyDescription).font(Robo.body(14)).foregroundStyle(Robo.textSecondary).accessibilityIdentifier("beer-description-\(beer.id)")
+        }
+    }
 }
 
 struct BeerFeedbackControls: View {

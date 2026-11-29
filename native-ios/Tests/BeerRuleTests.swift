@@ -2,6 +2,21 @@ import XCTest
 @testable import BeerSelectorNative
 
 final class BeerRuleTests: XCTestCase {
+    func testAddedDateIgnoresATastedDate() {
+        var beer = Beer(id:"1",name:"Arrived Monday")
+        beer.added_date = String(Int(Date(timeIntervalSince1970:1_790_000_000).timeIntervalSince1970)); beer.tasted_date = "11/27/2026"
+        XCTAssertEqual(beer.addedDisplayDate,Date(timeIntervalSince1970:1_790_000_000).formatted(date:.abbreviated,time:.omitted))
+        XCTAssertEqual(beer.displayDate,"11/27/2026")
+        beer.added_date = ""
+        XCTAssertEqual(beer.addedDisplayDate,"Unknown date")
+    }
+    func testMarkupOnlyDescriptionHasNothingToShow() {
+        var beer = Beer(id:"1",name:"Blank")
+        beer.brew_description = "<p>&nbsp;</p>"
+        XCTAssertNil(beer.visibleDescription)
+        beer.brew_description = "<p> Hoppy &amp; bright </p>"
+        XCTAssertEqual(beer.visibleDescription,"Hoppy & bright")
+    }
     func testUntastedIsSetDifferenceNotCountSubtraction() {
         let all = [Beer(id:"1",name:"One"),Beer(id:"2",name:"Two")]
         let tasted = [Beer(id:"1",name:"One"),Beer(id:"elsewhere",name:"Another location")]
