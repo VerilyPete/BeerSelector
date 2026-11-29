@@ -1,8 +1,13 @@
-Queue and Rewards everywhere
+Your queue on the Beerfinder
 
-- The amber Queue and Rewards buttons are now at the top of every tab: Home, All Beers, Beerfinder and Tasted Brews. They used to be on Beerfinder only.
-- Home has more room for beer. The Rewards card is gone, since Rewards is one tap away in the header, and New on Tap now shows three beers, or four where they fit.
-- If your name is long, it shrinks a little to stay on one line with the buttons.
+- Beers in your queue now sit at the top of the Beerfinder under QUEUED, in queue order, numbered as on the Queue screen. Search and the container filter apply to them; sorting doesn't move them.
+- When you check in a beer, its card moves into QUEUED. It reads NEW until Saucer lists it in your queue.
+- Each queued card has a trash button. Tap it and confirm to delete that beer from your queue, as on the Queue screen. A NEW card gets the button once Saucer lists it.
+
+Beer details in more places
+
+- Tap a beer to see its brewer, style, ABV, description and Added date on the Queue screen, in New on Tap on Home, in Recent Tastings on iPad, and for saved check-ins in Pending Operations. In Suggestions, Details now also shows the Added date.
+- Queued beers are matched to the taplist by exact name. Queueing "Duvel 666 (BTL)" no longer hides plain Duvel from the Beerfinder or Suggestions.
 
 Usage counts in this beta
 
@@ -10,6 +15,6 @@ Usage counts in this beta
 - The counts are tagged with a random ID created for this install. They don't include beer names, searches, which beers you rate, your member number or your card. Logging out and Reset App Data keep the ID; deleting the app replaces it.
 - Settings → About describes this.
 
-Please try opening Queue and Rewards from each tab. On Home, check that nothing is cut off or overlapping, and tell me how many New on Tap beers you see and which iPhone you're on.
+Please check in a beer and watch it move into QUEUED, then delete one queued beer from its card and check that it's gone from the Queue screen too. Open a few beers on the Queue screen and Home, and tell me if any shows the wrong beer's details or "Details unavailable" for a beer that's on tap.
 
 If you have any issues, note the time and action, then reopen Settings → Support → Prepare Diagnostic Report → Share Diagnostic Report. Submit any TestFlight feedback prompt as well.
