@@ -19,6 +19,13 @@ struct QueueResolution: Equatable {
     var ids: Set<String> { Set(beers.values.map(\.id)) }
     func beer(for cid: String) -> Beer? { beers[cid] }
 }
+/// A beer in the Beerfinder's queued group, identified by its beer ID (the group lists each beer once).
+/// A just-queued beer has no row yet, so no position.
+struct QueuedFinderBeer: Identifiable, Equatable {
+    let id: String
+    let position: String
+    let beer: Beer
+}
 enum QueueNames {
     /// Unicode case folding, so "Weißbier" and "WEISSBIER" are one name.
     static func key(_ name: String) -> String { BeerName.clean(name).folding(options:.caseInsensitive,locale:Locale(identifier:"en_US_POSIX")) }

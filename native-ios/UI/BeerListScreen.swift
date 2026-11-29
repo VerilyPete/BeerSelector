@@ -6,18 +6,32 @@ struct BeerListScreen: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) var reducedMotion
     @State private var filter = BeerFilter()
-    @State private var expandedID: String?
+    /// A queued card and a list card never share a key, whatever their beer IDs.
+    private enum OpenCard: Hashable { case queued(String), listed(String) }
+    @State private var expandedID: OpenCard?
     @State private var search = ""
-    private var beers: [Beer] { switch kind { case .finder:model.untasted; case .tasted:model.tastedBeers; default:model.allBeers } }
-    private var filtered: [Beer] { filter.apply(beers,tasted:kind == .tasted) }
+    /// The list (searched, filtered, sorted) and, on the Beerfinder, the queued group above it (searched and filtered, in queue order).
+    private var sections: (list: [Beer], queued: [QueuedFinderBeer]) {
+        switch kind {
+        case .finder:
+            let finder = model.finderBeers
+            return (filter.apply(finder.toDiscover,tasted:false),finder.queued.filter { filter.matches($0.beer) })
+        case .tasted: return (filter.apply(model.tastedBeers,tasted:true),[])
+        default: return (filter.apply(model.allBeers,tasted:false),[])
+        }
+    }
     private var refreshing: Bool { model.refreshing || (kind == .finder && model.loadingQueue) }
     private var hasFilters: Bool { !filter.search.isEmpty || !search.isEmpty || filter.container != .all }
     private var refreshError: String? { model.error ?? (kind == .finder ? model.queueError : nil) }
     private func refreshList() async {
         if kind == .finder { await model.refreshFinder() } else { await model.refresh() }
     }
+    private func countLabel(_ count: Int, queued: Int) -> String {
+        let base = "\(count) \(kind == .finder ? "to discover" : kind == .tasted ? "tasted beers" : "beers on tap")"
+        return queued > 0 ? base + " · \(queued) queued" : base
+    }
     var body: some View {
-        let filtered = self.filtered
+        let (filtered,queued) = sections
         return GeometryReader { geometry in
             // Match the reference tablet breakpoints using available window width (including Split View).
             let columnCount = typeSize.isAccessibilitySize ? 1 : geometry.size.width >= 1024 ? 3 : geometry.size.width >= 768 ? 2 : 1
@@ -29,7 +43,7 @@ struct BeerListScreen: View {
                     TextField(kind == .tasted ? "Search tasted beer..." : kind == .finder ? "Search available beer..." : "Search beer...",text:$search).font(Robo.mono(12)).autocorrectionDisabled().textInputAutocapitalization(.never).accessibilityIdentifier("search-input")
                     if !search.isEmpty { Button { search = "" } label: { Image(systemName:"xmark.circle.fill").frame(width:44,height:44) }.accessibilityLabel("Clear search") }
                 }.padding(.horizontal,12).frame(minHeight:38).modifier(ChromeBezel(radius:12))
-                Text("\(filtered.count) \(kind == .finder ? "to discover" : kind == .tasted ? "tasted beers" : "beers on tap")").font(Robo.mono(10)).foregroundStyle(Robo.steel).frame(maxWidth:.infinity,alignment:.leading)
+                Text(countLabel(filtered.count,queued:queued.count)).font(Robo.mono(10)).foregroundStyle(Robo.steel).frame(maxWidth:.infinity,alignment:.leading)
                 ViewThatFits(in:.horizontal) {
                     HStack(spacing:6) { containerSegments(vertical:false); sortControls(.full); Spacer(minLength:0) }.fixedSize(horizontal:true,vertical:false)
                     HStack(spacing:6) { containerSegments(vertical:false); sortControls(.short); Spacer(minLength:0) }.fixedSize(horizontal:true,vertical:false)
@@ -46,11 +60,27 @@ struct BeerListScreen: View {
                 }
                 ScrollView {
                     LazyVStack(spacing:8) {
-                        if filtered.isEmpty && refreshing {
+                        if !queued.isEmpty {
+                            VStack(alignment:.leading,spacing:8) {
+                                Text("QUEUED").font(Robo.mono(10)).tracking(1.4).foregroundStyle(QueueChrome.secondary)
+                                    .frame(maxWidth:.infinity,alignment:.leading).padding(.top,4).accessibilityAddTraits(.isHeader)
+                                LazyVGrid(columns:columns,alignment:.leading,spacing:8) {
+                                    ForEach(queued) { item in
+                                        let key = OpenCard.queued(item.id)
+                                        BeerCard(beer:item.beer,expanded:expandedID == key,dateLabel:"Added",checkIn:false,queuePosition:item.position,toggle:{ withAnimation(reducedMotion ? nil : .easeInOut(duration:0.2)) { expandedID = expandedID == key ? nil : key } })
+                                    }
+                                }
+                            }.accessibilityElement(children:.contain).accessibilityIdentifier("finder-queued-group")
+                            if !filtered.isEmpty {
+                                Text("TO DISCOVER").font(Robo.mono(10)).tracking(1.4).foregroundStyle(Robo.steel)
+                                    .frame(maxWidth:.infinity,alignment:.leading).padding(.top,8).accessibilityAddTraits(.isHeader)
+                            }
+                        }
+                        if filtered.isEmpty && queued.isEmpty && refreshing {
                             ProgressView("Refreshing beers…").tint(Robo.cyan).font(Robo.mono())
                                 .padding(.vertical,40).accessibilityIdentifier("beer-list-refreshing")
                         }
-                        else if filtered.isEmpty {
+                        else if filtered.isEmpty && queued.isEmpty {
                             VStack(spacing:16) {
                                 Image(systemName:"mug").font(.system(size:40)).foregroundStyle(Robo.cyan)
                                 Text(hasFilters ? "No beers match your filters" : "No beers to display").font(Robo.title(18))
@@ -65,10 +95,11 @@ struct BeerListScreen: View {
                         }
                         LazyVGrid(columns:columns,alignment:.leading,spacing:8) {
                             ForEach(filtered) { beer in
-                                BeerCard(beer:beer,expanded:expandedID == beer.id,dateLabel:kind == .tasted ? "Tasted" : "Added",checkIn:kind == .finder,toggle:{ withAnimation(reducedMotion ? nil : .easeInOut(duration:0.2)) { expandedID = expandedID == beer.id ? nil : beer.id } })
+                                BeerCard(beer:beer,expanded:expandedID == .listed(beer.id),dateLabel:kind == .tasted ? "Tasted" : "Added",checkIn:kind == .finder,toggle:{ withAnimation(reducedMotion ? nil : .easeInOut(duration:0.2)) { expandedID = expandedID == .listed(beer.id) ? nil : .listed(beer.id) } })
                             }
                         }
                     }.padding(.bottom,20)
+                        .animation(reducedMotion ? nil : .easeInOut(duration:0.25),value:queued.map(\.id))
                 }.scrollBounceBehavior(.always).refreshable { await refreshList() }
             }.padding(.horizontal,18).padding(.top,8)
         }
@@ -77,7 +108,7 @@ struct BeerListScreen: View {
                 #if DEBUG
                 if model.previewMode, ProcessInfo.processInfo.arguments.contains("--preview-expanded") {
                     try? await Task.sleep(for:.milliseconds(400))
-                    expandedID = filtered.first?.id
+                    expandedID = sections.list.first.map { .listed($0.id) }
                 }
                 #endif
             }
@@ -200,6 +231,8 @@ struct BeerCard: View {
     let dateLabel: String
     let checkIn: Bool
     var large = false
+    /// Beerfinder's queued group: the row's queue position, or NEW before Saucer lists it.
+    var queuePosition: String? = nil
     let toggle: () -> Void
     @EnvironmentObject var model: AppModel
     private var pending: Bool { model.hasSavedCheckIn(beer.id) }
@@ -207,9 +240,16 @@ struct BeerCard: View {
         VStack(alignment:.leading,spacing:10) {
                 Button(action:toggle) {
                     (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment:.leading,spacing:10)) : AnyLayout(HStackLayout(spacing:10))) {
+                        if let queuePosition {
+                            Text(queuePosition).font(Robo.mono(queuePosition.count > 2 ? 9 : 11)).foregroundStyle(QueueChrome.secondary)
+                                .fixedSize().padding(.horizontal,4).frame(minWidth:32,minHeight:32)
+                                .background(QueueChrome.background,in:RoundedRectangle(cornerRadius:10))
+                                .overlay(RoundedRectangle(cornerRadius:10).strokeBorder(QueueChrome.metal.opacity(0.4),lineWidth:1))
+                                .accessibilityLabel(Int(queuePosition).map { "Queue position \($0)" } ?? "Just queued")
+                        }
                         BeerIconWell(glyph:glyph).accessibilityLabel(beer.container_type ?? "Unknown container")
                         VStack(alignment:.leading,spacing:3) {
-                            Text(beer.brew_name).font(Robo.title(large ? 18 : 15)).foregroundStyle(Robo.textPrimary).lineLimit(expanded || typeSize.isAccessibilitySize ? nil : 1).accessibilityIdentifier("beer-name-\(beer.id)")
+                            Text(beer.brew_name).font(Robo.title(large ? 18 : 15)).foregroundStyle(Robo.textPrimary).lineLimit(expanded || typeSize.isAccessibilitySize ? nil : 1).accessibilityIdentifier("\(queuePosition == nil ? "" : "queued-")beer-name-\(beer.id)")
                             Group {
                                 if let arrival {
                                     ViewThatFits(in:.horizontal) {
@@ -224,7 +264,7 @@ struct BeerCard: View {
                         }.frame(maxWidth:.infinity,alignment:.leading)
                         if let abv = beer.abv { Text("\(abv.formatted())%").font(Robo.mono(large ? 14 : 11).weight(.bold)).foregroundStyle(Robo.textPrimary).padding(.horizontal,8).padding(.vertical,4).frame(minHeight:28).overlay(RoundedRectangle(cornerRadius:8).strokeBorder(Color.white.opacity(0.2),lineWidth:1)) }
                     }.frame(minHeight:46).contentShape(Rectangle())
-                }.buttonStyle(.plain).multilineTextAlignment(.leading).accessibilityIdentifier("beer-item-\(beer.id)").accessibilityValue(expanded ? "Expanded" : "Collapsed")
+                }.buttonStyle(.plain).multilineTextAlignment(.leading).accessibilityIdentifier("\(queuePosition == nil ? "" : "queued-")beer-item-\(beer.id)").accessibilityValue(expanded ? "Expanded" : "Collapsed")
                 if expanded {
                     Divider().overlay(Robo.hairline)
                     BeerExpandedDetails(beer:beer,dateLabel:beer.tasted_date.isEmpty ? dateLabel : nil)
