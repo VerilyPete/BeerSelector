@@ -106,6 +106,17 @@ final class SortOrderTests: XCTestCase {
         var beer = Beer(id:id,name:name); beer.added_date = added; beer.abv = abv; return beer
     }
 
+    func testSearchAndContainerDecideMatchesWithoutSorting() {
+        var draft = beer("a",name:"Hazy Draft",added:"1",abv:nil); draft.brew_container = "16oz Draft"
+        var can = beer("b",name:"Crisp Can",added:"2",abv:nil); can.brew_container = "Can"; can.brewer = "Hazy Brewing"
+        var filter = BeerFilter(); filter.search = "hazy"
+        XCTAssertEqual([draft,can].filter(filter.matches).map(\.id),["a","b"])
+        filter.container = .cans
+        XCTAssertEqual([draft,can].filter(filter.matches).map(\.id),["b"])
+        filter.search = "lager"
+        XCTAssertEqual([draft,can].filter(filter.matches).map(\.id),[])
+    }
+
     func testEveryMenuChoiceSortsTheTaplistTheWayItsTitleSays() {
         let beers = [beer("a",name:"Bravo",added:"200",abv:6),beer("b",name:"Alpha",added:"300",abv:nil),beer("c",name:"Charlie",added:"100",abv:4)]
         let orders = SortOption.all.map { option -> [String] in

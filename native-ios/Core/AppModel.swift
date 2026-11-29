@@ -108,6 +108,21 @@ final class AppModel: ObservableObject {
     @Published private(set) var acceptedQueueIDs: Set<String> = []
     var queueResolution: QueueResolution { QueueNames.resolve(queue:queue,taplist:allBeers) }
     var queuedBeerIDs: Set<String> { acceptedQueueIDs.union(queueResolution.ids) }
+    /// The Beerfinder's queued group: just-queued beers first, then resolved rows in queue order, each beer once.
+    var queuedFinderBeers: [QueuedFinderBeer] {
+        guard isMember else { return [] }
+        let resolution = queueResolution
+        let rows = queue.enumerated().compactMap { index, entry in
+            resolution.beer(for:entry.id).map { QueuedFinderBeer(id:entry.id,position:String(format:"%02d",index + 1),beer:$0) }
+        }
+        let listed = Set(rows.map(\.beer.id))
+        let accepted = allBeers.filter { acceptedQueueIDs.contains($0.id) && !listed.contains($0.id) }
+            .map { QueuedFinderBeer(id:"accepted-" + $0.id,position:"NEW",beer:$0) }
+        let tasted = Set(tastedBeers.map(\.id))
+        return (accepted + rows).reduce(into:[QueuedFinderBeer]()) { group, item in
+            if !tasted.contains(item.beer.id) && !group.contains(where:{ $0.beer.id == item.beer.id }) { group.append(item) }
+        }
+    }
     @Published var operations: [PendingOperation] = []
     @Published var loading = true
     @Published var refreshing = false

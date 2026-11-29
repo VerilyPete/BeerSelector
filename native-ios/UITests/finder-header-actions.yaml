@@ -16,9 +16,9 @@ appId: org.verily.FSbeerselector
     id: view-queue-button
 - assertVisible: "Close Queue"
 - tapOn: "Close Queue"
-- assertVisible: "6 to discover"
+- assertVisible: "6 to discover · 1 queued"
 - tapOn:
     id: finder-rewards-button
 - assertVisible: "Close Rewards"
 - tapOn: "Close Rewards"
-- assertVisible: "6 to discover"
+- assertVisible: "6 to discover · 1 queued"

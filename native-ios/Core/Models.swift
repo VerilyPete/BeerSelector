@@ -205,8 +205,14 @@ struct BeerFilter {
     var container: ContainerFilter = .all
     var sort: BeerSort = .date
     var ascending = false
-    func apply(_ beers: [Beer], tasted: Bool = false) -> [Beer] {
+    /// Search and container only; sorting is apply's job.
+    func matches(_ b: Beer) -> Bool {
         let query = search.lowercased()
+        let c = b.brew_container.lowercased()
+        return (query.isEmpty || [b.brew_name, b.brewer, b.brew_style, b.brewer_loc].contains { $0.lowercased().contains(query) }) &&
+            (container == .all || (container == .draft && (c.contains("draft") || c.contains("draught"))) || (container == .cans && (c.contains("can") || c.contains("bottle"))))
+    }
+    func apply(_ beers: [Beer], tasted: Bool = false) -> [Beer] {
         let dateFormatter: DateFormatter?
         if sort == .date && tasted {
             let formatter = DateFormatter()
@@ -214,11 +220,7 @@ struct BeerFilter {
             formatter.locale = Locale(identifier: "en_US_POSIX")
             dateFormatter = formatter
         } else { dateFormatter = nil }
-        return beers.filter { b in
-            let c = b.brew_container.lowercased()
-            return (query.isEmpty || [b.brew_name, b.brewer, b.brew_style, b.brewer_loc].contains { $0.lowercased().contains(query) }) &&
-                (container == .all || (container == .draft && (c.contains("draft") || c.contains("draught"))) || (container == .cans && (c.contains("can") || c.contains("bottle"))))
-        }.enumerated().map { offset, beer in
+        return beers.filter(matches).enumerated().map { offset, beer in
             // DateFormatter parsing is expensive; calculate each key once, outside
             // the O(n log n) comparisons, while preserving original tie order.
             let date: TimeInterval

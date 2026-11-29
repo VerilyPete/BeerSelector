@@ -201,6 +201,43 @@ final class MissedCreditModelTests: XCTestCase {
         }
     }
 
+    // MARK: The Beerfinder's queued group
+
+    @MainActor func testQueuedGroupListsResolvedBeersInQueueOrderOnceEach() async throws {
+        try await withModel { model,_,upstream in
+            model.allBeers = [Beer(id:"a",name:"Alpha"),Beer(id:"b",name:"Bravo"),Beer(id:"c",name:"Charlie")]
+            upstream.queue = [("30","Bravo","Nov 28, 2026 @ 05:00:00pm"),("20","Not On Tap","Nov 28, 2026 @ 04:50:00pm"),
+                              ("15","Alpha","Nov 28, 2026 @ 04:45:00pm"),("10","Bravo","Nov 28, 2026 @ 04:40:00pm")]
+            await model.refreshQueue()
+            XCTAssertEqual(model.queuedFinderBeers.map(\.beer.id),["b","a"])
+            XCTAssertEqual(model.queuedFinderBeers.map(\.position),["01","03"],"Positions match the Queue screen's numbering")
+            XCTAssertEqual(model.untasted.map(\.id),["c"])
+        }
+    }
+    @MainActor func testJustQueuedBeerJoinsTheGroupBeforeItsRowAppears() async throws {
+        try await withModel { model,db,upstream in
+            let beer = Beer(id:"a",name:"Altstadt Peach Radler")
+            try db.replaceBeers([beer,Beer(id:"b",name:"Bravo")]); try model.reload()
+            upstream.queue = [("5","Bravo","Nov 28, 2026 @ 04:40:00pm")]
+            await model.refreshQueue()
+            upstream.failQueueReads = true
+            await model.checkIn(beer)
+            XCTAssertEqual(model.queuedFinderBeers.map(\.beer.id),["a","b"],"The newest beer leads, as Saucer lists it")
+            XCTAssertEqual(model.queuedFinderBeers.map(\.position),["NEW","01"])
+        }
+    }
+    @MainActor func testQueuedGroupLeavesOutTastedBeersAndVisitors() async throws {
+        try await withModel { model,_,upstream in
+            model.allBeers = [Beer(id:"a",name:"Alpha"),Beer(id:"b",name:"Bravo")]
+            model.tastedBeers = [Beer(id:"a",name:"Alpha")]
+            upstream.queue = [("2","Alpha","Nov 28, 2026 @ 05:00:00pm"),("1","Bravo","Nov 28, 2026 @ 04:40:00pm")]
+            await model.refreshQueue()
+            XCTAssertEqual(model.queuedFinderBeers.map(\.beer.id),["b"])
+            model.session = MemberSession(memberId:"visitor",storeId:"1",storeName:"Fixture",sessionId:"visitor")
+            XCTAssertEqual(model.queuedFinderBeers,[])
+        }
+    }
+
     @MainActor func testBeerLeftInTheQueueOvernightIsReportedEvenAfterSaucerDropsIt() async throws {
         try await withModel { model,_,upstream in
             upstream.queue = [("7","Example Oktoberfest (Draft)","Oct 25, 2026 @ 09:21:29pm")]

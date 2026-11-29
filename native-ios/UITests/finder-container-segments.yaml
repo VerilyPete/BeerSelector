@@ -1,8 +1,9 @@
 # Launch on an isolated simulator with --preview-fixtures --preview-screen finder.
-# Bell's Two Hearted is queued, so Beerfinder holds three draft and three canned or bottled beers.
+# Bell's Two Hearted (draft) is queued, so it sits in the QUEUED group above three draft
+# and three canned or bottled beers. The container filter applies to the group too.
 appId: org.verily.FSbeerselector
 ---
-- assertVisible: "6 to discover"
+- assertVisible: "6 to discover · 1 queued"
 - assertVisible:
     id: container-filter-all
     selected: true
@@ -14,7 +15,7 @@ appId: org.verily.FSbeerselector
 - assertVisible:
     id: container-filter-all
     selected: false
-- assertVisible: "3 to discover"
+- assertVisible: "3 to discover · 1 queued"
 - assertVisible: "Sierra Nevada Pale Ale"
 - assertNotVisible: "Founders All Day IPA"
 - tapOn:
@@ -27,6 +28,6 @@ appId: org.verily.FSbeerselector
 - assertNotVisible: "Sierra Nevada Pale Ale"
 - tapOn:
     id: container-filter-all
-- assertVisible: "6 to discover"
+- assertVisible: "6 to discover · 1 queued"
 - assertVisible: "Sierra Nevada Pale Ale"
 - assertVisible: "Founders All Day IPA"

@@ -1,0 +1,59 @@
+# Launch on an isolated iPhone simulator with --preview-fixtures --preview-queue-style --preview-screen finder.
+# Queued beers sit in a QUEUED group above the list, in queue order whatever the
+# sort, with their queue position and no CHECK IN. Search and the container
+# filter apply to the group too. q2 names no taplist beer; q4 repeats q1's beer.
+appId: org.verily.FSbeerselector
+---
+- assertVisible:
+    id: finder-queued-group
+- assertVisible: "5 to discover · 2 queued"
+- assertVisible:
+    id: queued-beer-item-1
+    childOf:
+      id: finder-queued-group
+- assertVisible:
+    id: queued-beer-item-4
+    below:
+      id: queued-beer-item-1
+# Not also in the list below. (beer-item-1 alone would also match Home's hidden New on Tap row.)
+- assertNotVisible:
+    id: beer-name-1
+- copyTextFrom:
+    id: "beer-name-.*"
+    index: 0
+- assertTrue: ${maestro.copiedText == "Firestone Walker Parabola"}
+- tapOn:
+    id: queued-beer-item-1
+- assertVisible:
+    id: untappd-1
+- assertNotVisible:
+    id: check-in-1
+- tapOn:
+    id: queued-beer-item-1
+# Sorting moves the list, never the group.
+- tapOn:
+    id: sort-menu
+- tapOn: "Name Z–A"
+- assertVisible:
+    id: queued-beer-item-4
+    below:
+      id: queued-beer-item-1
+- copyTextFrom:
+    id: "beer-name-.*"
+    index: 0
+- assertTrue: ${maestro.copiedText == "Sierra Nevada Pale Ale"}
+- tapOn:
+    id: search-input
+- inputText: "weihen"
+- assertVisible: "0 to discover · 1 queued"
+- assertVisible:
+    id: queued-beer-item-4
+- assertNotVisible:
+    id: queued-beer-item-1
+- assertNotVisible: "No beers match your filters"
+- tapOn: "Clear search"
+- tapOn:
+    id: container-filter-cans
+- assertVisible: "3 to discover"
+- assertNotVisible:
+    id: finder-queued-group
