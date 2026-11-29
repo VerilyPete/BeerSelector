@@ -6,7 +6,9 @@ struct BeerListScreen: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) var reducedMotion
     @State private var filter = BeerFilter()
-    @State private var expandedID: String?
+    /// A queued card and a list card never share a key, whatever their beer IDs.
+    private enum OpenCard: Hashable { case queued(String), listed(String) }
+    @State private var expandedID: OpenCard?
     @State private var search = ""
     /// The list (searched, filtered, sorted) and, on the Beerfinder, the queued group above it (searched and filtered, in queue order).
     private var sections: (list: [Beer], queued: [QueuedFinderBeer]) {
@@ -64,7 +66,7 @@ struct BeerListScreen: View {
                                     .frame(maxWidth:.infinity,alignment:.leading).padding(.top,4).accessibilityAddTraits(.isHeader)
                                 LazyVGrid(columns:columns,alignment:.leading,spacing:8) {
                                     ForEach(queued) { item in
-                                        let key = "queued-" + item.id
+                                        let key = OpenCard.queued(item.id)
                                         BeerCard(beer:item.beer,expanded:expandedID == key,dateLabel:"Added",checkIn:false,queuePosition:item.position,toggle:{ withAnimation(reducedMotion ? nil : .easeInOut(duration:0.2)) { expandedID = expandedID == key ? nil : key } })
                                     }
                                 }
@@ -93,7 +95,7 @@ struct BeerListScreen: View {
                         }
                         LazyVGrid(columns:columns,alignment:.leading,spacing:8) {
                             ForEach(filtered) { beer in
-                                BeerCard(beer:beer,expanded:expandedID == beer.id,dateLabel:kind == .tasted ? "Tasted" : "Added",checkIn:kind == .finder,toggle:{ withAnimation(reducedMotion ? nil : .easeInOut(duration:0.2)) { expandedID = expandedID == beer.id ? nil : beer.id } })
+                                BeerCard(beer:beer,expanded:expandedID == .listed(beer.id),dateLabel:kind == .tasted ? "Tasted" : "Added",checkIn:kind == .finder,toggle:{ withAnimation(reducedMotion ? nil : .easeInOut(duration:0.2)) { expandedID = expandedID == .listed(beer.id) ? nil : .listed(beer.id) } })
                             }
                         }
                     }.padding(.bottom,20)
@@ -106,7 +108,7 @@ struct BeerListScreen: View {
                 #if DEBUG
                 if model.previewMode, ProcessInfo.processInfo.arguments.contains("--preview-expanded") {
                     try? await Task.sleep(for:.milliseconds(400))
-                    expandedID = sections.list.first?.id
+                    expandedID = sections.list.first.map { .listed($0.id) }
                 }
                 #endif
             }
