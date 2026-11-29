@@ -1,0 +1,66 @@
+# Launch on an isolated iPhone simulator with --preview-fixtures --preview-queue-state long --preview-list-state long --preview-screen finder.
+# The drawer stays under the filter row however far the list has scrolled, shows
+# three beers at once in one column, and says so when there are more.
+appId: org.verily.FSbeerselector
+---
+- assertVisible: "42 to discover · 5 queued"
+- scrollUntilVisible:
+    element:
+      id: beer-item-long-30
+    direction: DOWN
+- assertVisible:
+    id: finder-queued-drawer
+    text: "Collapsed"
+- tapOn:
+    id: finder-queued-drawer
+- assertVisible:
+    id: queued-beer-item-1
+- assertVisible:
+    id: queued-beer-item-2
+- assertVisible:
+    id: queued-beer-item-3
+- assertVisible:
+    id: finder-queued-more
+# The fourth card is below the drawer's edge (Maestro still lists clipped cards, so
+# this taps where it would be): the tap can't reach it. It opens a list card instead.
+- tapOn:
+    id: queued-beer-item-4
+- assertVisible:
+    id: queued-beer-item-4
+    text: "Collapsed"
+# Opening the drawer left the list where it was: nothing near its top came back.
+- assertNotVisible:
+    id: beer-item-long-1
+# The drawer scrolls on its own.
+- swipe:
+    from:
+      id: queued-beer-item-3
+    direction: UP
+- assertNotVisible:
+    id: finder-queued-more
+# Scrolled into view, the same tap opens it.
+- tapOn:
+    id: queued-beer-item-4
+- assertVisible:
+    id: queued-beer-item-4
+    text: "Expanded"
+- tapOn:
+    id: queued-beer-item-4
+- assertNotVisible:
+    id: beer-item-long-1
+- swipe:
+    from:
+      id: queued-beer-item-4
+    direction: DOWN
+- assertVisible:
+    id: queued-beer-item-1
+- assertVisible:
+    id: finder-queued-more
+# An opened card scrolls inside the drawer instead of making it taller: the cue stays.
+- tapOn:
+    id: queued-beer-item-1
+- assertVisible:
+    id: queued-beer-item-1
+    text: "Expanded"
+- assertVisible:
+    id: finder-queued-more

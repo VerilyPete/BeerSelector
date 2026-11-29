@@ -1,15 +1,13 @@
 # Launch on an isolated iPhone simulator with --preview-fixtures --preview-queue-style --preview-screen finder.
-# Queued beers sit in a QUEUED group above the list, in queue order whatever the
+# Queued beers sit in the QUEUED drawer above the list, in queue order whatever the
 # sort, with their queue position and no CHECK IN. Search and the container
-# filter apply to the group too. q2 names no taplist beer; q4 repeats q1's beer.
+# filter leave them alone. q2 names no taplist beer; q4 repeats q1's beer.
 appId: org.verily.FSbeerselector
 ---
+- tapOn:
+    id: finder-queued-drawer
 - assertVisible:
     id: finder-queued-group
-- assertVisible:
-    text: "QUEUED"
-    childOf:
-      id: finder-queued-group
 - assertVisible: "5 to discover · 2 queued"
 - assertVisible:
     id: queued-beer-item-1
@@ -31,12 +29,6 @@ appId: org.verily.FSbeerselector
     id: beer-item-2
     below:
       id: queued-beer-item-4
-# The list's heading introduces the list, not the end of the group.
-- assertVisible: "TO DISCOVER"
-- assertNotVisible:
-    text: "TO DISCOVER"
-    childOf:
-      id: finder-queued-group
 # Not also in the list below. (beer-item-1 alone would also match Home's hidden New on Tap row.)
 - assertNotVisible:
     id: beer-name-1
@@ -46,6 +38,9 @@ appId: org.verily.FSbeerselector
 - assertTrue: ${maestro.copiedText == "Firestone Walker Parabola"}
 - tapOn:
     id: queued-beer-item-1
+- assertVisible:
+    id: queued-beer-item-1
+    text: "Expanded"
 - assertVisible:
     id: untappd-1
 - assertNotVisible:
@@ -64,18 +59,20 @@ appId: org.verily.FSbeerselector
     id: "beer-name-.*"
     index: 0
 - assertTrue: ${maestro.copiedText == "Sierra Nevada Pale Ale"}
+# Search and the container filter act on the list only.
 - tapOn:
     id: search-input
 - inputText: "weihen"
-- assertVisible: "0 to discover · 1 queued"
+- pressKey: Enter
+- assertVisible: "0 to discover · 2 queued"
 - assertVisible:
     id: queued-beer-item-4
-- assertNotVisible:
+- assertVisible:
     id: queued-beer-item-1
-- assertNotVisible: "No beers match your filters"
+- assertVisible: "No beers to discover match your filters"
 - tapOn: "Clear search"
 - tapOn:
     id: container-filter-cans
-- assertVisible: "3 to discover"
-- assertNotVisible:
-    id: finder-queued-group
+- assertVisible: "3 to discover · 2 queued"
+- assertVisible:
+    id: queued-beer-item-1

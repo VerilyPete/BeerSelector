@@ -23,6 +23,17 @@ final class PreviewFixtureTests: XCTestCase {
         XCTAssertEqual(queueExclusions(model).suggestions,["1"])
     }
 
+    func testLongQueueFixtureQueuesFiveBeersTheTaplistResolves() throws {
+        let model = try fixture(["--preview-queue-state","long"])
+        XCTAssertEqual(model.finderBeers.queued.map(\.beer.id),["1","2","3","4","5"])
+        XCTAssertEqual(model.finderBeers.queued.map(\.position),["01","02","03","04","05"])
+    }
+
+    func testLongListFixtureAddsFortyBeersToDiscover() throws {
+        let plain = try fixture([]).finderBeers.toDiscover.count
+        XCTAssertEqual(try fixture(["--preview-list-state","long"]).finderBeers.toDiscover.count,plain + 40)
+    }
+
     func testStyledQueueFixtureExcludesExactlyItsResolvedBeers() throws {
         let (finder,suggestions) = queueExclusions(try fixture(["--preview-queue-style"]))
         XCTAssertEqual(finder,["1","4"],"q2's vintage name matches no taplist beer")

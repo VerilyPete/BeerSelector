@@ -10,12 +10,18 @@ struct BeerListScreen: View {
     private enum OpenCard: Hashable { case queued(String), listed(String) }
     @State private var expandedID: OpenCard?
     @State private var search = ""
-    /// The list (searched, filtered, sorted) and, on the Beerfinder, the queued group above it (searched and filtered, in queue order).
+    @State private var drawer = QueuedDrawerState()
+    /// The tallest collapsed queued card; every row in the drawer is this tall, so three always fill it.
+    @State private var queuedRowHeight: CGFloat = 0
+    /// Whether the open drawer's cards outrun it, and whether some are still below its edge.
+    private struct DrawerScroll: Equatable { var scrolls = false; var more = false }
+    @State private var queuedScroll = DrawerScroll()
+    /// The list (searched, filtered, sorted) and, on the Beerfinder, the whole queue for the drawer above it (in queue order; search and filters leave it alone).
     private var sections: (list: [Beer], queued: [QueuedFinderBeer]) {
         switch kind {
         case .finder:
             let finder = model.finderBeers
-            return (filter.apply(finder.toDiscover,tasted:false),finder.queued.filter { filter.matches($0.beer) })
+            return (filter.apply(finder.toDiscover,tasted:false),finder.queued)
         case .tasted: return (filter.apply(model.tastedBeers,tasted:true),[])
         default: return (filter.apply(model.allBeers,tasted:false),[])
         }
@@ -58,49 +64,54 @@ struct BeerListScreen: View {
                     Text(queueError).font(Robo.mono()).foregroundStyle(Robo.red)
                         .frame(maxWidth:.infinity,alignment:.leading).accessibilityIdentifier("finder-queue-error")
                 }
-                ScrollView {
-                    LazyVStack(spacing:8) {
+                if !queued.isEmpty { queuedHandle(count:queued.count) }
+                GeometryReader { area in
+                    let drawerHeight = drawer.open ? QueuedDrawer.bodyHeight(rowHeight:queuedRowHeight,count:queued.count,columns:columnCount,spacing:8,available:area.size.height) : 0
+                    VStack(spacing:0) {
                         if !queued.isEmpty {
-                            VStack(alignment:.leading,spacing:8) {
-                                Text("QUEUED").font(Robo.mono(10)).tracking(1.4).foregroundStyle(QueueChrome.secondary)
-                                    .frame(maxWidth:.infinity,alignment:.leading).padding(.top,4).accessibilityAddTraits(.isHeader)
+                            queuedBody(queued,columnCount:columnCount,height:drawerHeight)
+                                .background(alignment:.top) { queuedMeasure(queued,width:(area.size.width - CGFloat(columnCount - 1) * 8) / CGFloat(columnCount)) }
+                            if drawerHeight > 0 {
+                                // Its own strip under the cards, so three cards show whole. It keeps its height at the end of the queue, so the list doesn't shift.
+                                Group {
+                                    if queuedScroll.scrolls {
+                                        let cue = Label("SCROLL FOR MORE",systemImage:"chevron.compact.down").font(Robo.mono(9)).tracking(1.4).foregroundStyle(QueueChrome.secondary)
+                                        cue.hidden().accessibilityHidden(true).frame(maxWidth:.infinity).padding(.top,4)
+                                            .overlay(alignment:.bottom) { if queuedScroll.more { cue.accessibilityIdentifier("finder-queued-more") } }
+                                    }
+                                }.padding(.bottom,10)
+                                Rectangle().fill(QueueChrome.metal.opacity(0.4)).frame(height:1).padding(.bottom,10).accessibilityHidden(true)
+                            }
+                        }
+                        ScrollView {
+                            LazyVStack(spacing:8) {
+                                if filtered.isEmpty && refreshing {
+                                    ProgressView("Refreshing beers…").tint(Robo.cyan).font(Robo.mono())
+                                        .padding(.vertical,40).accessibilityIdentifier("beer-list-refreshing")
+                                }
+                                else if filtered.isEmpty {
+                                    VStack(spacing:16) {
+                                        Image(systemName:"mug").font(.system(size:40)).foregroundStyle(Robo.cyan)
+                                        Text(hasFilters ? (kind == .finder ? "No beers to discover match your filters" : "No beers match your filters") : "No beers to display").font(Robo.title(18)).multilineTextAlignment(.center)
+                                        Text(refreshError != nil ? "Try refreshing again to update this list." : "Try another filter or refresh the list.").font(Robo.mono()).multilineTextAlignment(.center)
+                                        if hasFilters {
+                                            Button("Clear Filters") { search = ""; filter.search = ""; filter.container = .all; closeListedCard() }
+                                                .buttonStyle(RoboButtonStyle()).accessibilityIdentifier("clear-beer-filters")
+                                        }
+                                        Button(refreshError != nil ? "Try Again" : "Refresh") { Task { await refreshList() } }
+                                            .buttonStyle(RoboButtonStyle()).accessibilityIdentifier("retry-beer-refresh")
+                                    }.padding(.vertical,40)
+                                }
                                 LazyVGrid(columns:columns,alignment:.leading,spacing:8) {
-                                    ForEach(queued) { item in
-                                        let key = OpenCard.queued(item.id)
-                                        BeerCard(beer:item.beer,expanded:expandedID == key,dateLabel:"Added",checkIn:false,queuePosition:item.position,queueEntry:item.entry,delete:{ model.requestQueueDeletion($0) },toggle:{ withAnimation(reducedMotion ? nil : .easeInOut(duration:0.2)) { expandedID = expandedID == key ? nil : key } })
+                                    ForEach(filtered) { beer in
+                                        BeerCard(beer:beer,expanded:expandedID == .listed(beer.id),dateLabel:kind == .tasted ? "Tasted" : "Added",checkIn:kind == .finder,toggle:{ withAnimation(reducedMotion ? nil : .easeInOut(duration:0.2)) { expandedID = expandedID == .listed(beer.id) ? nil : .listed(beer.id) } })
                                     }
                                 }
-                            }.accessibilityElement(children:.contain).accessibilityIdentifier("finder-queued-group")
-                            if !filtered.isEmpty {
-                                Text("TO DISCOVER").font(Robo.mono(10)).tracking(1.4).foregroundStyle(Robo.steel)
-                                    .frame(maxWidth:.infinity,alignment:.leading).padding(.top,8).accessibilityAddTraits(.isHeader)
-                            }
-                        }
-                        if filtered.isEmpty && queued.isEmpty && refreshing {
-                            ProgressView("Refreshing beers…").tint(Robo.cyan).font(Robo.mono())
-                                .padding(.vertical,40).accessibilityIdentifier("beer-list-refreshing")
-                        }
-                        else if filtered.isEmpty && queued.isEmpty {
-                            VStack(spacing:16) {
-                                Image(systemName:"mug").font(.system(size:40)).foregroundStyle(Robo.cyan)
-                                Text(hasFilters ? "No beers match your filters" : "No beers to display").font(Robo.title(18))
-                                Text(refreshError != nil ? "Try refreshing again to update this list." : "Try another filter or refresh the list.").font(Robo.mono()).multilineTextAlignment(.center)
-                                if hasFilters {
-                                    Button("Clear Filters") { search = ""; filter.search = ""; filter.container = .all; expandedID = nil }
-                                        .buttonStyle(RoboButtonStyle()).accessibilityIdentifier("clear-beer-filters")
-                                }
-                                Button(refreshError != nil ? "Try Again" : "Refresh") { Task { await refreshList() } }
-                                    .buttonStyle(RoboButtonStyle()).accessibilityIdentifier("retry-beer-refresh")
-                            }.padding(.vertical,40)
-                        }
-                        LazyVGrid(columns:columns,alignment:.leading,spacing:8) {
-                            ForEach(filtered) { beer in
-                                BeerCard(beer:beer,expanded:expandedID == .listed(beer.id),dateLabel:kind == .tasted ? "Tasted" : "Added",checkIn:kind == .finder,toggle:{ withAnimation(reducedMotion ? nil : .easeInOut(duration:0.2)) { expandedID = expandedID == .listed(beer.id) ? nil : .listed(beer.id) } })
-                            }
-                        }
-                    }.padding(.bottom,20)
-                        .animation(reducedMotion ? nil : .easeInOut(duration:0.25),value:queued.map(\.id))
-                }.scrollBounceBehavior(.always).refreshable { await refreshList() }
+                            }.padding(.bottom,20)
+                                .animation(reducedMotion ? nil : .easeInOut(duration:0.25),value:queued.map(\.id))
+                        }.scrollBounceBehavior(.always).refreshable { await refreshList() }
+                    }.animation(reducedMotion ? nil : .easeInOut(duration:0.25),value:drawer.open)
+                }
             }.padding(.horizontal,18).padding(.top,8)
         }
             // Only the Beerfinder presents it; All Beers and Tasted stay mounted alongside.
@@ -108,7 +119,11 @@ struct BeerListScreen: View {
                 Button("Delete",role:.destructive) { model.confirmQueueDeletion() }
                 Button("Cancel",role:.cancel) { model.cancelQueueDeletion() }
             } message: { Text(model.queuedDeletion?.name ?? "") }
-            .task(id:search) { do { try await Task.sleep(for:.milliseconds(300)); filter.search = search; expandedID = nil } catch {} }
+            .onChange(of:DrawerKey(queued:queued.count,identity:model.session?.identity),initial:true) { _,key in
+                if drawer.reconcile(totalQueued:key.queued,identity:key.identity) { expandedID = nil }
+            }
+            .onChange(of:stillOpen(expandedID,list:filtered,queued:queued)) { _,open in if open != expandedID { expandedID = open } }
+            .task(id:search) { do { try await Task.sleep(for:.milliseconds(300)); filter.search = search; closeListedCard() } catch {} }
             .task {
                 #if DEBUG
                 if model.previewMode, ProcessInfo.processInfo.arguments.contains("--preview-expanded") {
@@ -118,13 +133,79 @@ struct BeerListScreen: View {
                 #endif
             }
     }
+    /// Search and filters act on the list, so they close an opened list card and leave an opened queued card alone.
+    private func closeListedCard() { if case .listed = expandedID { expandedID = nil } }
+    private struct DrawerKey: Equatable { let queued: Int; let identity: String? }
+    /// The opened card, or nil once its beer has left the drawer or the list.
+    private func stillOpen(_ key: OpenCard?, list: [Beer], queued: [QueuedFinderBeer]) -> OpenCard? {
+        guard let key else { return nil }
+        return QueuedDrawer.expansion(key,stillIn:Set(queued.map { .queued($0.id) } + list.map { .listed($0.id) }))
+    }
+    /// Always under the filter row, so the queue is one tap away however far the list has scrolled.
+    private func queuedHandle(count: Int) -> some View {
+        Button {
+            withAnimation(reducedMotion ? nil : .easeInOut(duration:0.25)) {
+                drawer.toggle()
+                if !drawer.open, case .queued = expandedID { expandedID = nil }
+            }
+        } label: {
+            HStack(spacing:8) {
+                Text(QueuedDrawer.handleTitle(count:count)).font(Robo.mono(10)).tracking(1.4)
+                Spacer(minLength:0)
+                Image(systemName:drawer.open ? "chevron.up" : "chevron.down").font(.system(size:11,weight:.semibold))
+            }.foregroundStyle(QueueChrome.secondary).padding(.horizontal,12).frame(maxWidth:.infinity,minHeight:44)
+                .background(QueueChrome.background,in:RoundedRectangle(cornerRadius:10))
+                .overlay(RoundedRectangle(cornerRadius:10).strokeBorder(QueueChrome.metal.opacity(0.4),lineWidth:1))
+                .contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityIdentifier("finder-queued-drawer")
+            .accessibilityLabel(QueuedDrawer.spokenLabel(count:count)).accessibilityValue(QueuedDrawer.spokenValue(open:drawer.open))
+            .accessibilityHint(drawer.open ? "Hides your queued beers" : "Shows your queued beers").accessibilityAddTraits(.isHeader)
+    }
+    /// The queued cards, clipped to `height` so they roll out from under the handle. Rows are laid out eagerly: a queue is short.
+    private func queuedBody(_ queued: [QueuedFinderBeer], columnCount: Int, height: CGFloat) -> some View {
+        let rows = stride(from:0,to:queued.count,by:columnCount).map { Array(queued[$0..<min($0 + columnCount,queued.count)]) }
+        return ScrollView {
+            VStack(spacing:8) {
+                ForEach(rows,id:\.first?.id) { row in
+                    HStack(alignment:.top,spacing:8) {
+                        ForEach(row) { item in
+                            let key = OpenCard.queued(item.id)
+                            BeerCard(beer:item.beer,expanded:expandedID == key,dateLabel:"Added",checkIn:false,queuePosition:item.position,queueEntry:item.entry,delete:{ model.requestQueueDeletion($0) },toggle:{ withAnimation(reducedMotion ? nil : .easeInOut(duration:0.2)) { expandedID = expandedID == key ? nil : key } })
+                                .frame(maxWidth:.infinity,minHeight:queuedRowHeight,alignment:.top)
+                        }
+                        ForEach(row.count..<columnCount,id:\.self) { _ in Color.clear.frame(maxWidth:.infinity).frame(height:0) }
+                    }
+                }
+            }
+            // Hidden here, on the cards: hiding the scroll view's container leaves them in the accessibility tree.
+            .accessibilityHidden(height == 0)
+            // Two Bools, so scrolling re-renders the screen only when the cue appears or goes.
+            .onGeometryChange(for:DrawerScroll.self) {
+                DrawerScroll(scrolls:QueuedDrawer.showsMore(gridBottom:$0.size.height,viewportHeight:height),
+                             more:QueuedDrawer.showsMore(gridBottom:$0.frame(in:.named("queued-drawer")).maxY,viewportHeight:height))
+            } action: { queuedScroll = $0 }
+        }.coordinateSpace(name:"queued-drawer")
+            .frame(height:height,alignment:.top).clipped()
+            .allowsHitTesting(height > 0)
+            .accessibilityElement(children:.contain).accessibilityIdentifier("finder-queued-group")
+    }
+    /// Collapsed copies of every queued card, stacked and unseen, to find the tallest at this width and text size.
+    private func queuedMeasure(_ queued: [QueuedFinderBeer], width: CGFloat) -> some View {
+        ZStack(alignment:.top) {
+            ForEach(queued) { item in
+                BeerCard(beer:item.beer,expanded:false,dateLabel:"Added",checkIn:false,queuePosition:item.position,queueEntry:item.entry,delete:{ _ in },toggle:{})
+            }
+        }.frame(width:max(width,1)).fixedSize(horizontal:false,vertical:true)
+            .onGeometryChange(for:CGFloat.self) { $0.size.height } action: { queuedRowHeight = $0 }
+            .hidden().allowsHitTesting(false).accessibilityHidden(true)
+    }
     private func containerSegments(vertical: Bool) -> some View {
         (vertical ? AnyLayout(VStackLayout(alignment:.leading,spacing:0)) : AnyLayout(HStackLayout(spacing:4))) {
             ForEach(ContainerFilter.allCases,id:\.self) { option in
                 let selected = filter.container == option
                 Button(option.segmentTitle) {
                     UIImpactFeedbackGenerator(style:.light).impactOccurred()
-                    filter.container = option; expandedID = nil
+                    filter.container = option; closeListedCard()
                 }.buttonStyle(BeerControlStyle(appearance:selected ? .selected : .chrome))
                     .accessibilityIdentifier("container-filter-\(option.segmentID)")
                     .accessibilityLabel(option.spokenTitle)

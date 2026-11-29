@@ -1,0 +1,11 @@
+# Launch on an isolated simulator with --preview-fixtures --preview-queue-state empty --preview-screen finder,
+# and again with --preview-fixtures --preview-session visitor --preview-screen finder.
+# Nothing queued, or a visitor: no drawer.
+appId: org.verily.FSbeerselector
+---
+- assertVisible:
+    id: sort-menu
+- assertNotVisible:
+    id: finder-queued-drawer
+- assertNotVisible:
+    id: finder-queued-group
