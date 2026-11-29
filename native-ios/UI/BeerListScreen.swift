@@ -8,23 +8,28 @@ struct BeerListScreen: View {
     @State private var filter = BeerFilter()
     @State private var expandedID: String?
     @State private var search = ""
-    private var beers: [Beer] { switch kind { case .finder:model.untasted; case .tasted:model.tastedBeers; default:model.allBeers } }
-    private var filtered: [Beer] { filter.apply(beers,tasted:kind == .tasted) }
+    /// The list (searched, filtered, sorted) and, on the Beerfinder, the queued group above it (searched and filtered, in queue order).
+    private var sections: (list: [Beer], queued: [QueuedFinderBeer]) {
+        switch kind {
+        case .finder:
+            let finder = model.finderBeers
+            return (filter.apply(finder.toDiscover,tasted:false),finder.queued.filter { filter.matches($0.beer) })
+        case .tasted: return (filter.apply(model.tastedBeers,tasted:true),[])
+        default: return (filter.apply(model.allBeers,tasted:false),[])
+        }
+    }
     private var refreshing: Bool { model.refreshing || (kind == .finder && model.loadingQueue) }
     private var hasFilters: Bool { !filter.search.isEmpty || !search.isEmpty || filter.container != .all }
     private var refreshError: String? { model.error ?? (kind == .finder ? model.queueError : nil) }
     private func refreshList() async {
         if kind == .finder { await model.refreshFinder() } else { await model.refresh() }
     }
-    /// Beerfinder only: queued beers above the list, in queue order whatever the sort.
-    private var queued: [QueuedFinderBeer] { kind == .finder ? model.queuedFinderBeers.filter { filter.matches($0.beer) } : [] }
     private func countLabel(_ count: Int, queued: Int) -> String {
         let base = "\(count) \(kind == .finder ? "to discover" : kind == .tasted ? "tasted beers" : "beers on tap")"
         return queued > 0 ? base + " · \(queued) queued" : base
     }
     var body: some View {
-        let filtered = self.filtered
-        let queued = self.queued
+        let (filtered,queued) = sections
         return GeometryReader { geometry in
             // Match the reference tablet breakpoints using available window width (including Split View).
             let columnCount = typeSize.isAccessibilitySize ? 1 : geometry.size.width >= 1024 ? 3 : geometry.size.width >= 768 ? 2 : 1
@@ -101,7 +106,7 @@ struct BeerListScreen: View {
                 #if DEBUG
                 if model.previewMode, ProcessInfo.processInfo.arguments.contains("--preview-expanded") {
                     try? await Task.sleep(for:.milliseconds(400))
-                    expandedID = filtered.first?.id
+                    expandedID = sections.list.first?.id
                 }
                 #endif
             }
@@ -235,7 +240,7 @@ struct BeerCard: View {
                     (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment:.leading,spacing:10)) : AnyLayout(HStackLayout(spacing:10))) {
                         if let queuePosition {
                             Text(queuePosition).font(Robo.mono(queuePosition.count > 2 ? 9 : 11)).foregroundStyle(QueueChrome.secondary)
-                                .frame(width:32,height:32)
+                                .fixedSize().padding(.horizontal,4).frame(minWidth:32,minHeight:32)
                                 .background(QueueChrome.background,in:RoundedRectangle(cornerRadius:10))
                                 .overlay(RoundedRectangle(cornerRadius:10).strokeBorder(QueueChrome.metal.opacity(0.4),lineWidth:1))
                                 .accessibilityLabel(Int(queuePosition).map { "Queue position \($0)" } ?? "Just queued")

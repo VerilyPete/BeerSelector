@@ -107,11 +107,17 @@ final class AppModel: ObservableObject {
     /// Beers Saucer accepted since the last successful queue read, before their rows appear, oldest first.
     @Published private(set) var acceptedQueueIDs: [String] = []
     var queueResolution: QueueResolution { QueueNames.resolve(queue:queue,taplist:allBeers) }
-    var queuedBeerIDs: Set<String> { queueResolution.ids.union(acceptedQueueIDs) }
-    /// The Beerfinder's queued group: just-queued beers first, then resolved rows in queue order, each beer once.
-    var queuedFinderBeers: [QueuedFinderBeer] {
-        guard isMember else { return [] }
+    var queuedBeerIDs: Set<String> { queuedBeerIDs(queueResolution) }
+    private func queuedBeerIDs(_ resolution: QueueResolution) -> Set<String> { resolution.ids.union(acceptedQueueIDs) }
+    /// The Beerfinder's two sections, from one queue resolution.
+    var finderBeers: (queued: [QueuedFinderBeer], toDiscover: [Beer]) {
         let resolution = queueResolution
+        return (queuedFinderBeers(resolution),untasted(resolution))
+    }
+    /// The Beerfinder's queued group: just-queued beers first, then resolved rows in queue order, each beer once.
+    var queuedFinderBeers: [QueuedFinderBeer] { queuedFinderBeers(queueResolution) }
+    private func queuedFinderBeers(_ resolution: QueueResolution) -> [QueuedFinderBeer] {
+        guard isMember else { return [] }
         let rows = queue.enumerated().compactMap { index, entry in
             resolution.beer(for:entry.id).map { QueuedFinderBeer(id:$0.id,position:String(format:"%02d",index + 1),beer:$0) }
         }
@@ -278,9 +284,10 @@ final class AppModel: ObservableObject {
     func hasSavedCheckIn(_ beerID: String) -> Bool {
         operations.contains { ownsOperation($0) && $0.type == "CHECK_IN_BEER" && $0.payload["beerId"] == beerID }
     }
-    var untasted: [Beer] {
+    var untasted: [Beer] { untasted(queueResolution) }
+    private func untasted(_ resolution: QueueResolution) -> [Beer] {
         let pending = Set(operations.filter { ownsOperation($0) && $0.type == "CHECK_IN_BEER" && ["pending","retrying"].contains($0.status) }.compactMap { $0.payload["beerId"] })
-        let queued = queuedBeerIDs
+        let queued = queuedBeerIDs(resolution)
         return BeerFilter.untasted(all:allBeers,tasted:tastedBeers).filter { !queued.contains($0.id) && !pending.contains($0.id) }
     }
     init(api: BeerAPI = BeerAPI(), credentials: CredentialStore = CredentialStore(), monitorConnectivity: Bool = true) {

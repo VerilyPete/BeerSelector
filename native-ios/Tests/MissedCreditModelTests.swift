@@ -212,6 +212,9 @@ final class MissedCreditModelTests: XCTestCase {
             XCTAssertEqual(model.queuedFinderBeers.map(\.beer.id),["b","a"])
             XCTAssertEqual(model.queuedFinderBeers.map(\.position),["01","03"],"Positions match the Queue screen's numbering")
             XCTAssertEqual(model.untasted.map(\.id),["c"])
+            let finder = model.finderBeers
+            XCTAssertEqual(finder.queued,model.queuedFinderBeers,"One resolution serves both Beerfinder sections")
+            XCTAssertEqual(finder.toDiscover.map(\.id),["c"])
         }
     }
     @MainActor func testJustQueuedBeerJoinsTheGroupBeforeItsRowAppears() async throws {
@@ -234,7 +237,21 @@ final class MissedCreditModelTests: XCTestCase {
             await model.checkIn(first)
             await model.checkIn(second)
             XCTAssertEqual(model.queuedFinderBeers.map(\.beer.id),["b","a"])
-            XCTAssertEqual(model.queuedFinderBeers.map(\.id),["b","a"],"A card keeps its identity, and so its expansion, once its row arrives")
+        }
+    }
+    @MainActor func testJustQueuedCardKeepsItsIdentityWhenItsRowArrives() async throws {
+        try await withModel { model,db,upstream in
+            let beer = Beer(id:"a",name:"Alpha")
+            try db.replaceBeers([beer,Beer(id:"b",name:"Bravo")]); try model.reload()
+            upstream.failQueueReads = true
+            await model.checkIn(beer)
+            let card = try XCTUnwrap(model.queuedFinderBeers.first)
+            XCTAssertEqual(card.position,"NEW")
+            upstream.failQueueReads = false
+            upstream.queue = [("77","Alpha","Nov 28, 2026 @ 05:00:00pm")]
+            await model.refreshQueue()
+            XCTAssertEqual(model.queuedFinderBeers.map(\.position),["01"])
+            XCTAssertEqual(model.queuedFinderBeers.map(\.id),[card.id],"An open card stays open when Saucer's row replaces NEW")
         }
     }
     @MainActor func testQueuedGroupLeavesOutTastedBeersAndVisitors() async throws {
