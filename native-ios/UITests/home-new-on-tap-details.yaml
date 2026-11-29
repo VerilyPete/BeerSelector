@@ -10,6 +10,9 @@ appId: org.verily.FSbeerselector
 - assertVisible:
     id: home-details-1
 - assertVisible:
+    id: beer-item-1
+    text: "Expanded"
+- assertVisible:
     text: "Bell's Brewery"
     childOf:
       id: home-details-1
@@ -25,5 +28,8 @@ appId: org.verily.FSbeerselector
     id: beer-item-1
 - assertNotVisible:
     id: home-details-1
+- assertNotVisible:
+    id: beer-item-1
+    text: "Expanded"
 - assertVisible:
     id: home-fixed

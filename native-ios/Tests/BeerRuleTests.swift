@@ -10,6 +10,13 @@ final class BeerRuleTests: XCTestCase {
         beer.added_date = ""
         XCTAssertEqual(beer.addedDisplayDate,"Unknown date")
     }
+    func testMarkupOnlyDescriptionHasNothingToShow() {
+        var beer = Beer(id:"1",name:"Blank")
+        beer.brew_description = "<p>&nbsp;</p>"
+        XCTAssertNil(beer.visibleDescription)
+        beer.brew_description = "<p> Hoppy &amp; bright </p>"
+        XCTAssertEqual(beer.visibleDescription,"Hoppy & bright")
+    }
     func testUntastedIsSetDifferenceNotCountSubtraction() {
         let all = [Beer(id:"1",name:"One"),Beer(id:"2",name:"Two")]
         let tasted = [Beer(id:"1",name:"One"),Beer(id:"elsewhere",name:"Another location")]

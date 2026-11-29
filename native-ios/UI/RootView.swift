@@ -303,7 +303,7 @@ private struct RecentTastingRow: View {
                 .accessibilityIdentifier("home-tasting-\(beer.id)").accessibilityValue(expanded ? "Expanded" : "Collapsed")
             if expanded {
                 VStack(alignment:.leading,spacing:8) {
-                    BeerStyleLine(beer:beer,size:13)
+                    BeerStyleLine(beer:beer,size:13,wraps:true)
                     if let abv = beer.abv { Text("\(abv.formatted())% ABV").font(Robo.mono(13)).foregroundStyle(Robo.textSecondary) }
                     BeerExpandedDetails(beer:beer,dateLabel:nil)
                 }.accessibilityElement(children:.contain).accessibilityIdentifier("home-tasting-details-\(beer.id)")

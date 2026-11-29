@@ -289,7 +289,7 @@ private struct QueueBeerDetails: View {
         VStack(alignment:.leading,spacing:10) {
             Divider().overlay(Robo.hairline)
             if !beer.brewer.isEmpty { Text(beer.brewer).font(Robo.body(13)).foregroundStyle(Robo.textSecondary) }
-            BeerStyleLine(beer:beer,container:!Self.tagRepeats(tag,container:beer.brew_container))
+            BeerStyleLine(beer:beer,container:!Self.tagRepeats(tag,container:beer.brew_container),wraps:true)
             if let abv = beer.abv { Text("\(abv.formatted())% ABV").font(Robo.mono(10)).foregroundStyle(Robo.textSecondary) }
             BeerExpandedDetails(beer:beer,dateLabel:"Added")
             Button("UNTAPPD") { model.openUntappd(beer) }.buttonStyle(BeerControlStyle(appearance:.outline)).accessibilityIdentifier("untappd-\(beer.id)")
@@ -384,7 +384,7 @@ private struct OperationBeerDetails: View {
             Divider().overlay(Robo.hairline)
             if beer.brew_name != title { Text(beer.brew_name).font(Robo.title(14)).foregroundStyle(Robo.textPrimary) }
             if !beer.brewer.isEmpty { Text(beer.brewer).font(Robo.body(13)).foregroundStyle(Robo.textSecondary) }
-            BeerStyleLine(beer:beer)
+            BeerStyleLine(beer:beer,wraps:true)
             if let abv = beer.abv { Text("\(abv.formatted())% ABV").font(Robo.mono(10)).foregroundStyle(Robo.textSecondary) }
             BeerExpandedDetails(beer:beer,dateLabel:"Added")
             Button("UNTAPPD") { model.openUntappd(beer) }.buttonStyle(BeerControlStyle(appearance:.outline)).accessibilityIdentifier("untappd-\(beer.id)")

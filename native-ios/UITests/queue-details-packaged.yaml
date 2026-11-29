@@ -15,6 +15,9 @@ appId: org.verily.FSbeerselector
 - assertVisible:
     id: queue-details-q5
 - assertVisible:
+    id: queue-item-q5
+    text: "Expanded"
+- assertVisible:
     id: beer-description-5
 - assertVisible:
     text: "CAN"
@@ -35,6 +38,12 @@ appId: org.verily.FSbeerselector
     id: queue-item-q6
 - assertVisible:
     id: queue-details-q6
+- assertVisible:
+    id: queue-item-q6
+    text: "Expanded"
+- assertVisible:
+    id: queue-item-q5
+    text: "Collapsed"
 - assertNotVisible:
     id: queue-details-q5
 - assertVisible:

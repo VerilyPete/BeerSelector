@@ -252,9 +252,11 @@ struct BeerStyleLine: View {
     let beer: Beer
     var size: CGFloat = 10
     var container = true
+    /// Opened details wrap; a card's header stays on one line.
+    var wraps = false
     var body: some View {
         Text([beer.brew_style,container ? beer.brew_container : ""].filter { !$0.isEmpty }.joined(separator:" · "))
-            .font(Robo.mono(size)).foregroundStyle(Robo.textSecondary).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+            .font(Robo.mono(size)).foregroundStyle(Robo.textSecondary).lineLimit(wraps || typeSize.isAccessibilitySize ? nil : 1)
     }
 }
 /// The date line and description a beer card reveals when it opens.
@@ -266,11 +268,11 @@ struct BeerExpandedDetails: View {
     var emptyDescription: String? = nil
     var body: some View {
         if let dateLabel { Text("\(dateLabel): \(dateLabel == "Added" ? beer.addedDisplayDate : beer.displayDate)").font(Robo.mono(10)).foregroundStyle(Robo.textSecondary) }
-        if let emptyDescription, beer.plainDescription.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty {
-            Text(emptyDescription).font(Robo.body(14)).foregroundStyle(Robo.textSecondary).accessibilityIdentifier("beer-description-\(beer.id)")
-        } else if !beer.brew_description.isEmpty {
+        if let description = beer.visibleDescription {
             Text("Description").font(Robo.title(13)).foregroundStyle(Robo.textPrimary)
-            Text(beer.plainDescription).font(Robo.body(14)).foregroundStyle(Robo.textSecondary).lineSpacing(4).accessibilityIdentifier("beer-description-\(beer.id)")
+            Text(description).font(Robo.body(14)).foregroundStyle(Robo.textSecondary).lineSpacing(4).accessibilityIdentifier("beer-description-\(beer.id)")
+        } else if let emptyDescription {
+            Text(emptyDescription).font(Robo.body(14)).foregroundStyle(Robo.textSecondary).accessibilityIdentifier("beer-description-\(beer.id)")
         }
     }
 }

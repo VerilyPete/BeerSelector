@@ -6,12 +6,16 @@ appId: org.verily.FSbeerselector
 ---
 - assertVisible:
     id: queue-item-q1
+    text: "Collapsed"
 - assertNotVisible:
     id: queue-details-q1
 - tapOn:
     id: queue-item-q1
 - assertVisible:
     id: queue-details-q1
+- assertVisible:
+    id: queue-item-q1
+    text: "Expanded"
 - assertVisible:
     text: "Bell's Brewery"
     childOf:
@@ -38,6 +42,12 @@ appId: org.verily.FSbeerselector
     id: queue-item-q3
 - assertVisible:
     id: queue-details-q3
+- assertVisible:
+    id: queue-item-q3
+    text: "Expanded"
+- assertVisible:
+    id: queue-item-q1
+    text: "Collapsed"
 - assertVisible:
     id: beer-description-4
 - assertNotVisible:

@@ -1,6 +1,7 @@
 # Launch on an isolated iPhone simulator (like recommendations.yaml, its scroll steps do not reach the cards on iPad) with --preview-fixtures --preview-recommendations
 # --preview-suggestion-mode apple-intelligence --preview-ai-outcome success --preview-empty-description 6
-# --preview-check-in-outcomes added. Open details never change Select → Add.
+# --preview-check-in-outcomes added. Beer 6's description is markup with nothing to read.
+# Open details never change Select → Add.
 # Details adds the Added date and the description; several cards stay open at once.
 appId: org.verily.FSbeerselector
 ---
@@ -15,8 +16,14 @@ appId: org.verily.FSbeerselector
       id: recommendation-details-5
     direction: DOWN
     centerElement: true
+- assertVisible:
+    id: recommendation-details-5
+    text: "Collapsed"
 - tapOn:
     id: recommendation-details-5
+- assertVisible:
+    id: recommendation-details-5
+    text: "Expanded"
 - assertVisible:
     id: recommendation-expanded-5
 - assertVisible:
@@ -33,6 +40,9 @@ appId: org.verily.FSbeerselector
 - tapOn:
     id: recommendation-details-6
 - assertVisible:
+    id: recommendation-details-6
+    text: "Expanded"
+- assertVisible:
     text: "No description available."
     childOf:
       id: recommendation-expanded-6
@@ -43,6 +53,9 @@ appId: org.verily.FSbeerselector
     centerElement: true
 - assertVisible:
     id: beer-description-5
+- assertVisible:
+    id: recommendation-details-5
+    text: "Expanded"
 - tapOn:
     id: recommendation-select-5
 - tapOn:

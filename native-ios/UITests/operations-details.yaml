@@ -6,6 +6,9 @@ appId: org.verily.FSbeerselector
 - tapOn:
     id: operation-item-failed
 - assertVisible:
+    id: operation-item-failed
+    text: "Expanded"
+- assertVisible:
     id: operation-details-failed
 - assertVisible:
     text: "Firestone Walker Parabola"
@@ -96,6 +99,9 @@ appId: org.verily.FSbeerselector
     id: operation-item-on-tap
 - assertVisible:
     id: operation-details-on-tap
+- assertVisible:
+    id: operation-item-on-tap
+    text: "Expanded"
 - assertNotVisible:
     text: "Sierra Nevada Pale Ale"
     childOf:
@@ -134,6 +140,9 @@ appId: org.verily.FSbeerselector
     id: operation-item-on-tap
 - assertNotVisible:
     id: operation-details-on-tap
+- assertVisible:
+    id: operation-item-on-tap
+    text: "Collapsed"
 - tapOn:
     id: operation-remove-on-tap
 - assertVisible: "Remove saved operation?"

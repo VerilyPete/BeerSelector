@@ -1,10 +1,14 @@
 # Launch on an isolated iPad simulator (regular width, standard text) with --preview-fixtures.
 # A Recent Tastings row opens in place, one at a time, to add style, container,
-# ABV and a description when the beer has one. Rating stays on the Tasted tab.
+# ABV and a description when the beer has one (tasted-1's is markup with nothing
+# to read, so it shows none). Rating stays on the Tasted tab.
 appId: org.verily.FSbeerselector
 ---
 - tapOn:
     id: home-tasting-tasted-0
+- assertVisible:
+    id: home-tasting-tasted-0
+    text: "Expanded"
 - assertVisible:
     id: home-tasting-details-tasted-0
 - assertVisible:
@@ -23,6 +27,12 @@ appId: org.verily.FSbeerselector
     text: "Added: .*"
 - tapOn:
     id: home-tasting-tasted-1
+- assertVisible:
+    id: home-tasting-tasted-1
+    text: "Expanded"
+- assertVisible:
+    id: home-tasting-tasted-0
+    text: "Collapsed"
 - assertVisible:
     id: home-tasting-details-tasted-1
 - assertNotVisible:

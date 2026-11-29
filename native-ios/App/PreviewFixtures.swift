@@ -23,15 +23,16 @@ extension AppModel {
             beers[2].brew_name = "Sierra Nevada Pale Ale (Draft)"; beers[2].brew_container = "16oz Draft"
         }
         if let id = Self.argument("--preview-empty-description",in:arguments), let index = beers.firstIndex(where:{ $0.id == id }) {
-            beers[index].brew_description = ""
+            beers[index].brew_description = "<p>&nbsp;</p>"
         }
         var tasted: [Beer] = []
         // Pairs share a tasting date and ABVs repeat, with unknowns, so every sort order and tie is visible.
         let tastedFormat = DateFormatter(); tastedFormat.locale = Locale(identifier:"en_US_POSIX"); tastedFormat.dateFormat = "MM/dd/yyyy"
         let tastedABVs: [Double?] = [4.5,5.0,5.0,6.2,7.5,nil,9.1]
         for index in 0..<83 { var b = Beer(id:"tasted-\(index)",name:"Tasted Brew \(index+1)"); b.brewer = "Flying Saucer"; b.tasted_date = tastedFormat.string(from:Date().addingTimeInterval(-Double(index / 2) * 86_400)); b.brew_style = "IPA"; b.brew_container = "Draft"; b.abv = tastedABVs[index % tastedABVs.count]; b.container_type = "pint"; tasted.append(b) }
-        // The newest tasting has a description; its neighbour has none.
+        // The newest tasting has a description; its neighbour's is markup with nothing to read.
         tasted[0].brew_description = "A crisp house IPA with grapefruit peel and a dry, piney finish."
+        tasted[1].brew_description = "<p>&nbsp;</p>"
         let member = sessionFixture != "visitor"
         try db?.transaction {
             try db?.replaceBeers(beers); try db?.replaceBeers(member ? tasted : [],tasted:true)

@@ -128,6 +128,11 @@ struct Beer: Identifiable, Codable, Equatable {
             .replacingOccurrences(of: "&amp;", with: "&").replacingOccurrences(of: "&nbsp;", with: " ")
             .replacingOccurrences(of: "&#39;", with: "'").replacingOccurrences(of: "&quot;", with: "\"")
     }
+    /// The description's readable text, or nil when markup leaves nothing to read.
+    var visibleDescription: String? {
+        let text = plainDescription.trimmingCharacters(in:.whitespacesAndNewlines)
+        return text.isEmpty ? nil : text
+    }
 }
 
 struct MemberSession: Codable, Equatable {
