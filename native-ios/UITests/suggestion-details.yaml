@@ -1,0 +1,44 @@
+# Launch on an isolated simulator with --preview-fixtures --preview-recommendations
+# --preview-suggestion-mode apple-intelligence --preview-ai-outcome success --preview-empty-description 6.
+# Details adds the Added date and the description; several cards stay open at once.
+appId: org.verily.FSbeerselector
+---
+- scrollUntilVisible:
+    element:
+      id: recommendation-generate
+    direction: DOWN
+- tapOn:
+    id: recommendation-generate
+- scrollUntilVisible:
+    element:
+      id: recommendation-details-5
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: recommendation-details-5
+- assertVisible:
+    id: recommendation-expanded-5
+- assertVisible:
+    text: "Added: .*"
+    childOf:
+      id: recommendation-expanded-5
+- assertVisible:
+    id: beer-description-5
+- scrollUntilVisible:
+    element:
+      id: recommendation-details-6
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: recommendation-details-6
+- assertVisible:
+    text: "No description available."
+    childOf:
+      id: recommendation-expanded-6
+- scrollUntilVisible:
+    element:
+      id: recommendation-expanded-5
+    direction: UP
+    centerElement: true
+- assertVisible:
+    id: beer-description-5

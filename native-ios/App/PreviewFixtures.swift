@@ -27,6 +27,8 @@ extension AppModel {
         let tastedFormat = DateFormatter(); tastedFormat.locale = Locale(identifier:"en_US_POSIX"); tastedFormat.dateFormat = "MM/dd/yyyy"
         let tastedABVs: [Double?] = [4.5,5.0,5.0,6.2,7.5,nil,9.1]
         for index in 0..<83 { var b = Beer(id:"tasted-\(index)",name:"Tasted Brew \(index+1)"); b.brewer = "Flying Saucer"; b.tasted_date = tastedFormat.string(from:Date().addingTimeInterval(-Double(index / 2) * 86_400)); b.brew_style = "IPA"; b.brew_container = "Draft"; b.abv = tastedABVs[index % tastedABVs.count]; b.container_type = "pint"; tasted.append(b) }
+        // The newest tasting has a description; its neighbour has none.
+        tasted[0].brew_description = "A crisp house IPA with grapefruit peel and a dry, piney finish."
         let member = sessionFixture != "visitor"
         try db?.transaction {
             try db?.replaceBeers(beers); try db?.replaceBeers(member ? tasted : [],tasted:true)
@@ -38,6 +40,12 @@ extension AppModel {
         queueLoaded = true; queueError = nil; loadingQueue = false
         rewardsLoaded = true; rewardsError = nil; rewardsNotice = nil
         try reload(); loading = false; showSettings = false
+        if member, arguments.contains("--preview-tastings-undated") {
+            // In memory only: reload() never reseeds a database it already seeded, so writing
+            // this short history would outlive the flagged launch.
+            var undated = Beer(id:"undated",name:"Undated Tasting"); undated.brewer = "Flying Saucer"; undated.brew_style = "Porter"; undated.brew_container = "Draft"; undated.abv = 5.8; undated.container_type = "pint"
+            tastedBeers = Array(tastedBeers.prefix(3)) + [undated]
+        }
         if sessionFixture == "first-run" { session = nil }
         if arguments.contains("--preview-recommendations") {
             UserDefaults.standard.set(true,forKey:"recommendations_enabled")

@@ -97,6 +97,7 @@ struct HomeView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
     @State private var expandedHomeBeerID: String?
+    @State private var expandedTastingID: String?
     @State private var tabletAsideHeight: CGFloat = 0
     @State private var compactFit = CompactHomeFit(rows:3,roomy:true)
     var body: some View {
@@ -195,10 +196,9 @@ struct HomeView: View {
                                     if model.tastedBeers.isEmpty { Text("Your confirmed tastings will appear here.").font(Robo.body(15)).foregroundStyle(Robo.textSecondary) }
                                     ForEach(Array(BeerFilter().apply(model.tastedBeers,tasted:true).prefix(4).enumerated()),id:\.element.id) { index,beer in
                                         if index > 0 { Divider().overlay(Robo.hairline) }
-                                        VStack(alignment:.leading,spacing:4) {
-                                            Text(beer.brew_name).font(Robo.title(18)).foregroundStyle(Robo.textPrimary)
-                                            Text([beer.brewer,beer.tasted_date].filter { !$0.isEmpty }.joined(separator:" · ")).font(Robo.body(15)).foregroundStyle(Robo.textSecondary)
-                                        }.frame(maxWidth:.infinity,alignment:.leading)
+                                        RecentTastingRow(beer:beer,expanded:expandedTastingID == beer.id) {
+                                            withAnimation(reducedMotion ? nil : .easeInOut(duration:0.2)) { expandedTastingID = expandedTastingID == beer.id ? nil : beer.id }
+                                        }
                                     }
                                 }.frame(maxWidth:.infinity,alignment:.leading)
                             }.padding(16).contentCard()
@@ -279,6 +279,36 @@ struct HomeView: View {
                 }.padding(.horizontal,14).contentCard()
             }
         }.accessibilityElement(children:.contain).accessibilityIdentifier("home-new-on-tap")
+    }
+}
+
+/// A tablet Recent Tastings row. Opening it adds style, container, ABV and the description;
+/// rating stays on the Tasted tab, because it writes member feedback.
+private struct RecentTastingRow: View {
+    let beer: Beer
+    let expanded: Bool
+    let toggle: () -> Void
+    var body: some View {
+        VStack(alignment:.leading,spacing:10) {
+            Button(action:toggle) {
+                HStack(alignment:.top,spacing:8) {
+                    VStack(alignment:.leading,spacing:4) {
+                        Text(beer.brew_name).font(Robo.title(18)).foregroundStyle(Robo.textPrimary)
+                        Text([beer.brewer,beer.tasted_date].filter { !$0.isEmpty }.joined(separator:" · ")).font(Robo.body(15)).foregroundStyle(Robo.textSecondary)
+                    }.frame(maxWidth:.infinity,alignment:.leading)
+                    Image(systemName:"chevron.down").font(.system(size:13,weight:.semibold)).foregroundStyle(Robo.textSecondary)
+                        .rotationEffect(.degrees(expanded ? 180 : 0)).padding(.top,6).accessibilityHidden(true)
+                }.frame(minHeight:44).contentShape(Rectangle())
+            }.buttonStyle(.plain).multilineTextAlignment(.leading)
+                .accessibilityIdentifier("home-tasting-\(beer.id)").accessibilityValue(expanded ? "Expanded" : "Collapsed")
+            if expanded {
+                VStack(alignment:.leading,spacing:8) {
+                    BeerStyleLine(beer:beer,size:13)
+                    if let abv = beer.abv { Text("\(abv.formatted())% ABV").font(Robo.mono(13)).foregroundStyle(Robo.textSecondary) }
+                    BeerExpandedDetails(beer:beer,dateLabel:nil)
+                }.accessibilityElement(children:.contain).accessibilityIdentifier("home-tasting-details-\(beer.id)")
+            }
+        }.frame(maxWidth:.infinity,alignment:.leading)
     }
 }
 

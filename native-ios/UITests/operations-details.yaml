@@ -1,0 +1,129 @@
+# Launch on an isolated simulator with --preview-fixtures --preview-screen operations.
+# Only this member's saved check-ins whose beer is on the taplist open to show
+# details. Opening never changes RETRY or REMOVE, which keep their own dialogs.
+appId: org.verily.FSbeerselector
+---
+- tapOn:
+    id: operation-item-failed
+- assertVisible:
+    id: operation-details-failed
+- assertVisible:
+    text: "Firestone Walker Parabola"
+    childOf:
+      id: operation-details-failed
+- assertVisible:
+    text: "Imperial Stout · Bottle"
+    childOf:
+      id: operation-details-failed
+- assertVisible:
+    id: untappd-2
+# Rows that must not open: foreign store, foreign member, not a check-in, no beer ID, beer off tap.
+- scrollUntilVisible:
+    element:
+      id: operation-card-foreign
+    centerElement: true
+    direction: UP
+- assertVisible:
+    text: "Saved at another location"
+    childOf:
+      id: operation-card-foreign
+- assertNotVisible:
+    id: operation-item-foreign
+- assertVisible:
+    id: operation-retry-foreign
+    enabled: false
+- scrollUntilVisible:
+    element:
+      id: operation-card-foreign-member
+    centerElement: true
+    direction: DOWN
+- assertVisible:
+    text: "Saved by another member"
+    childOf:
+      id: operation-card-foreign-member
+- assertNotVisible:
+    id: operation-item-foreign-member
+- scrollUntilVisible:
+    element:
+      id: operation-card-reward
+    centerElement: true
+    direction: DOWN
+- assertVisible:
+    text: "UFO Club Reward"
+    childOf:
+      id: operation-card-reward
+- assertNotVisible:
+    id: operation-item-reward
+- scrollUntilVisible:
+    element:
+      id: operation-card-no-beer
+    centerElement: true
+    direction: DOWN
+- assertVisible:
+    text: "Saved without a beer ID"
+    childOf:
+      id: operation-card-no-beer
+- assertNotVisible:
+    id: operation-item-no-beer
+- scrollUntilVisible:
+    element:
+      id: operation-card-off-tap
+    centerElement: true
+    direction: DOWN
+- assertVisible:
+    text: "Rotated Off Tap IPA"
+    childOf:
+      id: operation-card-off-tap
+- assertNotVisible:
+    id: operation-item-off-tap
+- tapOn:
+    id: operation-retry-off-tap
+- assertVisible: "Retry this operation?"
+- tapOn: "Cancel"
+- assertNotVisible: "Retry this operation?"
+# The ordinary owned check-in opens without repeating its name.
+- scrollUntilVisible:
+    element:
+      id: operation-card-on-tap
+    centerElement: true
+    direction: DOWN
+- tapOn:
+    id: operation-item-on-tap
+- assertVisible:
+    id: operation-details-on-tap
+- assertNotVisible:
+    text: "Sierra Nevada Pale Ale"
+    childOf:
+      id: operation-details-on-tap
+- assertVisible:
+    text: "American Pale Ale · Draft"
+    childOf:
+      id: operation-details-on-tap
+- scrollUntilVisible:
+    element:
+      id: operation-retry-on-tap
+    centerElement: true
+    direction: DOWN
+- tapOn:
+    id: operation-retry-on-tap
+- assertVisible: "Retry this operation?"
+- tapOn: "Cancel"
+- tapOn:
+    id: operation-remove-on-tap
+- assertVisible: "Remove saved operation?"
+- tapOn: "Cancel"
+- assertVisible:
+    id: operation-details-on-tap
+- scrollUntilVisible:
+    element:
+      id: operation-item-on-tap
+    centerElement: true
+    direction: UP
+- tapOn:
+    id: operation-item-on-tap
+- assertNotVisible:
+    id: operation-details-on-tap
+- tapOn:
+    id: operation-remove-on-tap
+- assertVisible: "Remove saved operation?"
+- tapOn: "Cancel"

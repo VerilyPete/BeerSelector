@@ -36,6 +36,17 @@ final class PreviewFixtureTests: XCTestCase {
         XCTAssertEqual(finder,[]); XCTAssertEqual(suggestions,[])
     }
 
+    func testUndatedTastingsFlagShowsFourTastingsWithoutTouchingSavedHistory() throws {
+        let baseline = try fixture([])
+        let flagged = try fixture(["--preview-tastings-undated"])
+        XCTAssertEqual(flagged.tastedBeers.count,4)
+        XCTAssertEqual(flagged.tastedBeers.filter { $0.tasted_date.isEmpty }.map(\.id),["undated"])
+        let after = try fixture([])
+        XCTAssertEqual(after.tastedBeers.map(\.id),baseline.tastedBeers.map(\.id),"The Tasted tab keeps its 83 fixture tastings")
+        XCTAssertEqual(after.recentTastings.map(\.id),baseline.recentTastings.map(\.id),"Suggestions history is unchanged")
+        XCTAssertEqual(after.tastedBeers.count,83)
+    }
+
     func testSuggestionModeFlagForcesEachMode() throws {
         let cases: [(String,SuggestionMode)] = [
             ("apple-intelligence",.appleIntelligence), ("local-matching",.localMatching), ("off",.off),
