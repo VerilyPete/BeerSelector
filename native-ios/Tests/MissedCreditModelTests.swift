@@ -175,6 +175,28 @@ final class MissedCreditModelTests: XCTestCase {
             XCTAssertEqual(self.hiddenFromFinder(model),["1"])
         }
     }
+    @MainActor func testAMockSessionThatFailsToSeedLeavesTheRealAccountWhole() async throws {
+        try await withModel { model,db,upstream in
+            try db.replaceBeers([Beer(id:"real-beer",name:"Real Beer")]); try model.reload()
+            upstream.queue = [("7","Real Beer","Nov 28, 2026 @ 04:44:28pm")]
+            await model.refreshQueue()
+            let realSession = try XCTUnwrap(model.session)
+            XCTAssertEqual(model.queuedBeerIDs,["real-beer"])
+            let preview = FileManager.default.temporaryDirectory.appendingPathComponent("native-preview")
+            try? FileManager.default.removeItem(at:preview)
+            defer { try? FileManager.default.removeItem(at:preview) }
+            try {
+                let refusing = try BeerDatabase(url:preview.appendingPathComponent("beers.db"))
+                try refusing.execute("CREATE TRIGGER refuse_seed BEFORE INSERT ON allbeers BEGIN SELECT RAISE(ABORT,'seed refused'); END")
+            }()
+            XCTAssertThrowsError(try model.loadPreviewFixtures(arguments:["--preview-fixtures"]))
+            XCTAssertEqual(model.session,realSession,"The mock member never takes over beside the real member's queue")
+            XCTAssertFalse(model.previewFixtures)
+            XCTAssertTrue(model.db === db,"The real member's database stays in use")
+            XCTAssertEqual(model.allBeers.map(\.id),["real-beer"])
+            XCTAssertEqual(model.queuedBeerIDs,["real-beer"])
+        }
+    }
     @MainActor func testEveryIdenticalReadAdvancesFreshnessAndReachesTheLogAndActivity() async throws {
         try await withModel { model,db,upstream in
             model.allBeers = [Beer(id:"1",name:"Bell's Two Hearted")]

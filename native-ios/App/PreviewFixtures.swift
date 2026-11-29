@@ -4,12 +4,11 @@ import Foundation
 extension AppModel {
     /// Isolated, offline fixtures for screenshots/UI tests. Never read or replace an existing user's database or Keychain.
     func loadPreviewFixtures(arguments: [String] = ProcessInfo.processInfo.arguments) throws {
-        invalidatePreviewWork()
-        previewFixtures = true
         let sessionFixture = arguments.firstIndex(of:"--preview-session").flatMap { arguments.indices.contains($0+1) ? arguments[$0+1] : nil }
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("native-preview/beers.db")
-        db = try BeerDatabase(url:url)
-        session = sessionFixture == "visitor"
+        // Seed a staged database first: if seeding fails, the real account stays whole.
+        let previewDB = try BeerDatabase(url:url)
+        let previewSession = sessionFixture == "visitor"
             ? MemberSession(memberId:"visitor",storeId:"preview",storeName:"Fort Worth",sessionId:"visitor")
             : MemberSession(memberId:"preview",storeId:"preview",storeName:"Fort Worth",sessionId:"preview",firstName:"Beer Enthusiast")
         var beers: [Beer] = []
@@ -34,12 +33,16 @@ extension AppModel {
         tasted[0].brew_description = "A crisp house IPA with grapefruit peel and a dry, piney finish."
         tasted[1].brew_description = "<p>&nbsp;</p>"
         let member = sessionFixture != "visitor"
-        try db?.transaction {
-            try db?.replaceBeers(beers); try db?.replaceBeers(member ? tasted : [],tasted:true)
-            try db?.replaceRewards(member ? [Reward(id:"r1",type:"UFO Club Reward",redeemed:false),Reward(id:"r2",type:"First Flight",redeemed:true),
+        try previewDB.transaction {
+            try previewDB.replaceBeers(beers); try previewDB.replaceBeers(member ? tasted : [],tasted:true)
+            try previewDB.replaceRewards(member ? [Reward(id:"r1",type:"UFO Club Reward",redeemed:false),Reward(id:"r2",type:"First Flight",redeemed:true),
                                              Reward(id:"r3",type:"Birthday Pint",redeemed:false)] : [])
-            try db?.setPreference("all_beers_api_url","preview://taplist"); try db?.setPreference("my_beers_api_url","preview://member"); try db?.setPreference("is_visitor_mode",member ? "false" : "true")
+            try previewDB.setPreference("all_beers_api_url","preview://taplist"); try previewDB.setPreference("my_beers_api_url","preview://member"); try previewDB.setPreference("is_visitor_mode",member ? "false" : "true")
         }
+        invalidatePreviewWork()
+        previewFixtures = true
+        db = previewDB
+        session = previewSession
         queue = member ? [QueueEntry(id:"q1",name:"Bell's Two Hearted",date:"Sep 10, 2026")] : []
         queueLoaded = true; queueError = nil; loadingQueue = false
         rewardsLoaded = true; rewardsError = nil; rewardsNotice = nil
