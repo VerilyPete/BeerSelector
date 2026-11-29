@@ -6,6 +6,10 @@ appId: org.verily.FSbeerselector
 ---
 - assertVisible:
     id: finder-queued-group
+- assertVisible:
+    text: "QUEUED"
+    childOf:
+      id: finder-queued-group
 - assertVisible: "5 to discover · 2 queued"
 - assertVisible:
     id: queued-beer-item-1
