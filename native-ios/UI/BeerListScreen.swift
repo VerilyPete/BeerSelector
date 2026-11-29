@@ -95,7 +95,7 @@ struct BeerListScreen: View {
                                         Text(hasFilters ? (kind == .finder ? "No beers to discover match your filters" : "No beers match your filters") : "No beers to display").font(Robo.title(18)).multilineTextAlignment(.center)
                                         Text(refreshError != nil ? "Try refreshing again to update this list." : "Try another filter or refresh the list.").font(Robo.mono()).multilineTextAlignment(.center)
                                         if hasFilters {
-                                            Button("Clear Filters") { search = ""; filter.search = ""; filter.container = .all; expandedID = nil }
+                                            Button("Clear Filters") { search = ""; filter.search = ""; filter.container = .all; closeListedCard() }
                                                 .buttonStyle(RoboButtonStyle()).accessibilityIdentifier("clear-beer-filters")
                                         }
                                         Button(refreshError != nil ? "Try Again" : "Refresh") { Task { await refreshList() } }
@@ -123,7 +123,7 @@ struct BeerListScreen: View {
                 if drawer.reconcile(totalQueued:key.queued,identity:key.identity) { expandedID = nil }
             }
             .onChange(of:stillOpen(expandedID,list:filtered,queued:queued)) { _,open in if open != expandedID { expandedID = open } }
-            .task(id:search) { do { try await Task.sleep(for:.milliseconds(300)); filter.search = search; expandedID = nil } catch {} }
+            .task(id:search) { do { try await Task.sleep(for:.milliseconds(300)); filter.search = search; closeListedCard() } catch {} }
             .task {
                 #if DEBUG
                 if model.previewMode, ProcessInfo.processInfo.arguments.contains("--preview-expanded") {
@@ -133,6 +133,8 @@ struct BeerListScreen: View {
                 #endif
             }
     }
+    /// Search and filters act on the list, so they close an opened list card and leave an opened queued card alone.
+    private func closeListedCard() { if case .listed = expandedID { expandedID = nil } }
     private struct DrawerKey: Equatable { let queued: Int; let identity: String? }
     /// The opened card, or nil once its beer has left the drawer or the list.
     private func stillOpen(_ key: OpenCard?, list: [Beer], queued: [QueuedFinderBeer]) -> OpenCard? {
@@ -203,7 +205,7 @@ struct BeerListScreen: View {
                 let selected = filter.container == option
                 Button(option.segmentTitle) {
                     UIImpactFeedbackGenerator(style:.light).impactOccurred()
-                    filter.container = option; expandedID = nil
+                    filter.container = option; closeListedCard()
                 }.buttonStyle(BeerControlStyle(appearance:selected ? .selected : .chrome))
                     .accessibilityIdentifier("container-filter-\(option.segmentID)")
                     .accessibilityLabel(option.spokenTitle)

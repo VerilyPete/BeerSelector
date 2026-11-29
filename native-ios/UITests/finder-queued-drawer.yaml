@@ -24,7 +24,9 @@ appId: org.verily.FSbeerselector
 # Two beers fit: nothing more to scroll to.
 - assertNotVisible:
     id: finder-queued-more
-# Search and the container filter act on the list only.
+# Search and the container filter act on the list only, and leave an opened queued card open.
+- tapOn:
+    id: queued-beer-item-4
 - tapOn:
     id: search-input
 - inputText: "sierra"
@@ -42,8 +44,11 @@ appId: org.verily.FSbeerselector
     id: queued-beer-item-1
 - assertVisible:
     id: queued-beer-item-4
+    text: "Expanded"
 - tapOn:
     id: container-filter-all
+- tapOn:
+    id: queued-beer-item-4
 # Closing the drawer leaves an open list card open.
 - tapOn:
     id: beer-item-2

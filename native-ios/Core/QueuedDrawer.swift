@@ -21,7 +21,7 @@ enum QueuedDrawer {
     static func spokenValue(open: Bool) -> String { open ? "Expanded" : "Collapsed" }
     /// Three beers in one column (a day's credited check-ins); two rows in a wider layout.
     static func rowsShown(columns: Int) -> Int { columns <= 1 ? 3 : 2 }
-    /// The open drawer's height: its first rows at one shared height, and never more than 60% of the space it shares with the list. Short of space, it shows whole rows.
+    /// The open drawer's height: its first rows at one shared height, and never more than 60% of the space it shares with the list (the cue strip under the cards is extra: counting it would leave a standard iPhone two cards). Short of space, it shows whole rows.
     static func bodyHeight(rowHeight: CGFloat, count: Int, columns: Int, spacing: CGFloat, available: CGFloat) -> CGFloat {
         guard rowHeight > 0, count > 0 else { return 0 }
         let columns = max(columns,1)

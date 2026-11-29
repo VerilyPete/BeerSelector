@@ -21,16 +21,16 @@ appId: org.verily.FSbeerselector
     id: queued-beer-item-3
 - assertVisible:
     id: finder-queued-more
-# The fifth card is below the drawer's edge (Maestro still lists clipped cards, so
-# this taps where it would be): the tap can't reach it.
+# The fourth card is below the drawer's edge (Maestro still lists clipped cards, so
+# this taps where it would be): the tap can't reach it. It opens a list card instead.
 - tapOn:
-    id: queued-beer-item-5
+    id: queued-beer-item-4
 - assertVisible:
-    id: queued-beer-item-5
+    id: queued-beer-item-4
     text: "Collapsed"
 # Opening the drawer left the list where it was: nothing near its top came back.
 - assertNotVisible:
-    id: beer-item-long-01
+    id: beer-item-long-1
 # The drawer scrolls on its own.
 - swipe:
     from:
@@ -38,15 +38,16 @@ appId: org.verily.FSbeerselector
     direction: UP
 - assertNotVisible:
     id: finder-queued-more
+# Scrolled into view, the same tap opens it.
 - tapOn:
-    id: queued-beer-item-5
+    id: queued-beer-item-4
 - assertVisible:
-    id: queued-beer-item-5
+    id: queued-beer-item-4
     text: "Expanded"
 - tapOn:
-    id: queued-beer-item-5
+    id: queued-beer-item-4
 - assertNotVisible:
-    id: beer-item-long-01
+    id: beer-item-long-1
 - swipe:
     from:
       id: queued-beer-item-4
