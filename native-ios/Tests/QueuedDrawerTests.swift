@@ -14,6 +14,10 @@ final class QueuedDrawerTests: XCTestCase {
         XCTAssertFalse(drawer.reconcile(totalQueued:1,identity:"m:s"))
         XCTAssertFalse(drawer.open)
     }
+    func testTheFirstReconcileIsNotAnAccountChange() {
+        var drawer = QueuedDrawerState()
+        XCTAssertFalse(drawer.reconcile(totalQueued:2,identity:"m:s"))
+    }
     func testAnOpenDrawerStaysOpenWhenAnotherBeerIsQueued() {
         var drawer = state(open:true,queued:2)
         XCTAssertFalse(drawer.reconcile(totalQueued:3,identity:"m:s"),"The first reconcile recorded the account, so this is not an account change")
