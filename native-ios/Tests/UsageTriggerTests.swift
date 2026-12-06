@@ -112,6 +112,16 @@ final class UsageTriggerTests: XCTestCase {
         }
     }
 
+    @MainActor func testACheckInSavedBeforeAFailingReloadStillCountsAsTracked() async throws {
+        try await withModel { c in
+            c.model.offline = true
+            try c.db.execute("ALTER TABLE rewards RENAME TO rewards_broken")
+            await c.model.checkIn(Beer(id:"new",name:"New beer"))
+            XCTAssertEqual(c.usage.calls,[[.checkinQueued,.checkinTracked]])
+            XCTAssertEqual(try c.db.operations().map { $0.payload["outcomeTracked"] },["true"])
+        }
+    }
+
     @MainActor func testACheckInWhoseEnqueueFailsCountsNothing() async throws {
         try await withModel { c in
             c.model.offline = true

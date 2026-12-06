@@ -702,6 +702,29 @@ final class UsageTelemetryTests: XCTestCase {
         }
     }
 
+    func testAGroupedCallMadeWhileActiveMovesLastActiveAtEvenIfTheAppGoesInactiveFirst() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("UsageTelemetryTests-\(UUID().uuidString)")
+        addTeardownBlock { try? FileManager.default.removeItem(at:directory) }
+        let clock = UsageTestClock()
+        let writer = UsageTestWriter()
+        let telemetry = UsageTelemetry(
+            recorder:UsageRecorder(url:directory.appendingPathComponent("state.json"),now:{ clock.now },write:writer.write),
+            transport:nil,
+            dimensions:{ UsageDimensions(appVersion:"1.1.0",aiStatus:.appleIntelligence,osMajor:26) },
+            backgroundTask:{ work in await work() }
+        )
+        telemetry.scenePhase(.active)
+        await telemetry.idle()
+        clock.advance(120)
+
+        telemetry.record([.checkinQueued,.checkinTracked])
+        telemetry.scenePhase(.inactive)
+        await telemetry.idle()
+
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with:try XCTUnwrap(writer.writes.last)) as? [String:Any])
+        XCTAssertEqual(object["lastActiveAt"] as? Double,clock.now.timeIntervalSinceReferenceDate)
+    }
+
     func testWithoutATransportEventsAreKeptAndNothingIsSent() async {
         let telemetry = telemetry(transport:nil)
         telemetry.scenePhase(.active)
