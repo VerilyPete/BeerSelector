@@ -107,6 +107,7 @@ actor UsageRecorder {
     private let url: URL
     private let now: @Sendable () -> Date
     private let newID: @Sendable () -> UUID
+    private let write: @Sendable (Data, URL) throws -> Void
     private var loaded: UsageState?
     private var unsaved = false
     private var flushing = false
@@ -114,14 +115,16 @@ actor UsageRecorder {
     private var pendingDecision = true
     static let maxBatchesPerFlush = 5
 
-    init(url: URL = UsageRecorder.defaultURL, now: @escaping @Sendable () -> Date = { Date() }, newID: @escaping @Sendable () -> UUID = { UUID() }) {
-        self.url = url; self.now = now; self.newID = newID
+    init(url: URL = UsageRecorder.defaultURL, now: @escaping @Sendable () -> Date = { Date() }, newID: @escaping @Sendable () -> UUID = { UUID() },
+         write: @escaping @Sendable (Data, URL) throws -> Void = { try $0.write(to:$1,options:.atomic) }) {
+        self.url = url; self.now = now; self.newID = newID; self.write = write
     }
 
     /// `whileActive` is whether the app was in the foreground when the user acted. Only such events
     /// move `lastActiveAt`, and never before the session decision for this return has run.
-    func record(_ event: UsageEvent, dimensions: UsageDimensions, whileActive: Bool = false) {
-        let recorded = state().recording([event],dimensions:dimensions,now:now())
+    /// Counts every event of one user action in one state change, so one snapshot write.
+    func record(_ events: [UsageEvent], dimensions: UsageDimensions, whileActive: Bool = false) {
+        let recorded = state().recording(events,dimensions:dimensions,now:now())
         _ = commit(whileActive && phase == .active && !pendingDecision ? recorded.active(at:now()) : recorded,keepIfUnsaved:true)
     }
 
@@ -191,7 +194,7 @@ actor UsageRecorder {
         guard next != state() || unsaved else { return true }
         do {
             try FileManager.default.createDirectory(at:url.deletingLastPathComponent(),withIntermediateDirectories:true)
-            try UsageSnapshot(next).encoded().write(to:url,options:.atomic)
+            try write(UsageSnapshot(next).encoded(),url)
             loaded = next
             unsaved = false
             return true
@@ -199,6 +202,12 @@ actor UsageRecorder {
             if keepIfUnsaved { loaded = next; unsaved = true }
             return false
         }
+    }
+}
+
+extension UsageRecorder {
+    func record(_ event: UsageEvent, dimensions: UsageDimensions, whileActive: Bool = false) {
+        record([event],dimensions:dimensions,whileActive:whileActive)
     }
 }
 

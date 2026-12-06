@@ -27,9 +27,54 @@ in its request log (`audit_log`), which also keeps the client IP for 30 days. So
 days after a batch arrives, its install ID can be matched to an IP address. This is kept on
 purpose, to trace a report end to end while debugging.
 
-The 25 event names and their trigger points are in `Core/Usage.swift` (`UsageEvent`)
+The 32 event names and their trigger points are in `Core/Usage.swift` (`UsageEvent`)
 and `Core/AppModel.swift` (`recordUsage`). Each fires once per user action, never from
-view lifecycle hooks, and never in preview sessions.
+view lifecycle hooks, and never in preview sessions, with two exceptions:
+
+- `session_tracked`, `session_with_checkin` and `session_with_suggestions` are derived by
+  the recorder (below), not passed in by the app.
+- `checkin_delivered`, `checkin_attempt_failed` and `checkin_needs_review` come from
+  delivering a saved check-in, not from the tap that saved it.
+
+The events of one user action are recorded together, in one snapshot write: a check-in
+counts `checkin_queued`, `checkin_tracked` and, for a suggestion, `checkin_from_suggestion`
+in the same write, so a freeze can't split them.
+
+## Session flags
+
+A session start counts `session_started` and `session_tracked` in one write.
+`session_tracked` is the denominator for the flags: only builds that count flags send it.
+The first `checkin_queued` of a tracked session also counts `session_with_checkin`, and the
+first `suggestions_opened` counts `session_with_suggestions`, under the trigger's own
+dimensions. The flags already earned are saved in the snapshot (`trackedFlags`).
+
+- **Recorder order, approximately.** A flag goes to the session stored when the recorder
+  handles the trigger. A check-in that reaches the recorder after a 3-hour return but before
+  that return's activation counts against the previous session. This is at most one flag of
+  each kind per session boundary, and the report can't show it.
+- **Untracked sessions.** The session in progress when this build is installed, and any
+  session whose snapshot an older build rewrote, earns no flag until the next session start.
+  Flags are undercounted, never counted twice.
+
+## Check-in outcomes
+
+`checkIn` saves `"outcomeTracked": "true"` in the operation's payload and counts
+`checkin_tracked`. Outcome events count only operations that carry this marker, so only
+operations saved by a build that counts outcomes contribute to either side of the ratios.
+The marker never reaches Flying Saucer: only the four named form fields are sent.
+
+- **`checkin_delivered`** means accepted and cleared locally: `addToQueue.php` returned
+  without a rejection and the operation's row was deleted. It doesn't prove the beer is on
+  the member's queue. A recommendation with an empty body counts as delivered.
+- **`checkin_attempt_failed`** counts each dispatch that was entered and failed, whether or
+  not a request left the device. A local failure after the server accepted counts too, because
+  the app then retries. A cancelled attempt, an account change, and a failure before dispatch
+  (the status write or reload) count nothing.
+- **`checkin_needs_review`** counts each time the app wrote the operation as `failed` after
+  an attempt. It can repeat: every failed recommendation ends in review, and a manual retry of
+  an exhausted check-in can end in review again. So `checkin_delivered + checkin_needs_review`
+  can exceed `checkin_tracked`.
+- The usage write is separate from the queue write. A crash between them loses one count.
 
 ## How it works
 

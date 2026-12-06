@@ -19,6 +19,22 @@ final class UsageTestIDs: @unchecked Sendable {
     }
 }
 
+/// Counts snapshot writes and can fail them, standing in for the recorder's atomic file write.
+final class UsageTestWriter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var failing = false
+    private var written: [Data] = []
+    var writes: [Data] { lock.withLock { written } }
+    func fail(_ value: Bool) { lock.withLock { failing = value } }
+    func write(_ data: Data, to url: URL) throws {
+        try lock.withLock {
+            if failing { throw CocoaError(.fileWriteNoPermission) }
+            written.append(data)
+        }
+        try data.write(to:url,options:.atomic)
+    }
+}
+
 final class UsageRecorderTests: XCTestCase {
     private struct Sent: Equatable {
         let installID: String
@@ -68,6 +84,116 @@ final class UsageRecorderTests: XCTestCase {
             if sent.count >= 50 { break }
         }
         return sent
+    }
+
+    private func snapshot(_ data: Data) throws -> (counts: [String:Int], flags: [String]?) {
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with:data) as? [String:Any])
+        let live = object["live"] as? [[String:Any]] ?? []
+        let counts = live.reduce(into:[String:Int]()) { total, tuple in
+            (tuple["counts"] as? [String:Int] ?? [:]).forEach { total[$0.key, default:0] += $0.value }
+        }
+        return (counts, object["trackedFlags"] as? [String])
+    }
+
+    private let suggestedCheckIn: [UsageEvent] = [.checkinQueued,.checkinTracked,.checkinFromSuggestion]
+
+    func testASuggestedCheckInIsOneSnapshotWriteHoldingItsCountsAndTheFlag() async throws {
+        let url = stateURL()
+        let writer = UsageTestWriter()
+        let recorder = UsageRecorder(url:url,write:writer.write)
+        await recorder.phaseChanged(.active,dimensions:Self.current)
+        let before = writer.writes.count
+
+        await recorder.record(suggestedCheckIn,dimensions:Self.current)
+
+        XCTAssertEqual(writer.writes.count,before + 1)
+        let written = try snapshot(try XCTUnwrap(writer.writes.last))
+        XCTAssertEqual(written.counts,["session_started":1,"session_tracked":1,"checkin_queued":1,"checkin_tracked":1,
+                                       "checkin_from_suggestion":1,"session_with_checkin":1])
+        XCTAssertEqual(written.flags,["session_with_checkin"])
+    }
+
+    func testAFailedGroupedWriteLeavesTheWholePreviousStateOnDisk() async throws {
+        let url = stateURL()
+        let writer = UsageTestWriter()
+        let recorder = UsageRecorder(url:url,write:writer.write)
+        await recorder.phaseChanged(.active,dimensions:Self.current)
+        let previous = try Data(contentsOf:url)
+        writer.fail(true)
+
+        await recorder.record(suggestedCheckIn,dimensions:Self.current)
+
+        XCTAssertEqual(try Data(contentsOf:url),previous)
+        let reopened = try await sendAll(self.recorder(url))
+        XCTAssertEqual(reopened.map(\.counts),[["session_started":1,"session_tracked":1]])
+        XCTAssertEqual(try snapshot(previous).flags,[])
+    }
+
+    func testAFreezeRightAfterTheGroupedCallKeepsItsCountsInOneBatch() async throws {
+        let recorder = recorder(stateURL())
+        await recorder.phaseChanged(.active,dimensions:Self.current)
+        let start = await recorder.nextBatch()
+        await recorder.acknowledge(try XCTUnwrap(start).batchID)
+
+        await recorder.record(suggestedCheckIn,dimensions:Self.current)
+        let sent = try await sendAll(recorder)
+
+        XCTAssertEqual(sent.map(\.counts),[["checkin_queued":1,"checkin_tracked":1,"checkin_from_suggestion":1,"session_with_checkin":1]])
+    }
+
+    func testAGroupedCallWhoseWriteFailedIsSavedWholeByTheNextWrite() async throws {
+        let url = stateURL()
+        let writer = UsageTestWriter()
+        let recorder = UsageRecorder(url:url,write:writer.write)
+        await recorder.phaseChanged(.active,dimensions:Self.current)
+        writer.fail(true)
+        await recorder.record(suggestedCheckIn,dimensions:Self.current)
+        writer.fail(false)
+        await recorder.record(.viewHome,dimensions:Self.current)
+
+        let sent = try await sendAll(self.recorder(url))
+
+        XCTAssertEqual(sent.map(\.counts),[["session_started":1,"session_tracked":1,"checkin_queued":1,"checkin_tracked":1,
+                                            "checkin_from_suggestion":1,"session_with_checkin":1,"view_home":1]])
+    }
+
+    func testFiveHundredAndOneSuggestedCheckInsFreezeBalanced() async throws {
+        let recorder = recorder(stateURL())
+        for _ in 0..<501 { await recorder.record(suggestedCheckIn,dimensions:Self.current) }
+
+        let sent = try await sendAll(recorder)
+
+        XCTAssertEqual(sent.map(\.counts),[["checkin_queued":500,"checkin_tracked":500,"checkin_from_suggestion":500],
+                                           ["checkin_queued":1,"checkin_tracked":1,"checkin_from_suggestion":1]])
+    }
+
+    func testAnUnbalancedLegacyCountStaysUnbalancedByExactlyItsOwnAmount() async throws {
+        let recorder = recorder(stateURL())
+        await record(recorder,.checkinFromSuggestion)
+        await recorder.record(suggestedCheckIn,dimensions:Self.current)
+
+        let sent = try await sendAll(recorder)
+
+        XCTAssertEqual(sent.map(\.counts),[["checkin_from_suggestion":2,"checkin_queued":1,"checkin_tracked":1]])
+    }
+
+    func testAnOlderBuildDropsALiveTrackedCountButSendsAFrozenOneUnchanged() async throws {
+        let live = stateURL()
+        await recorder(live).record(suggestedCheckIn,dimensions:Self.current)
+        try UsageOlderBuild.rewrite(live)
+        let afterLive = try await sendAll(recorder(live))
+
+        let frozenURL = stateURL()
+        let frozenRecorder = recorder(frozenURL)
+        await frozenRecorder.record(suggestedCheckIn,dimensions:Self.current)
+        let frozenValue = await frozenRecorder.nextBatch()
+        let frozen = try XCTUnwrap(frozenValue)
+        try UsageOlderBuild.rewrite(frozenURL)
+        let resent = await recorder(frozenURL).nextBatch()
+
+        XCTAssertEqual(afterLive.map(\.counts),[["checkin_queued":1,"checkin_from_suggestion":1]])
+        XCTAssertEqual(resent,frozen)
+        XCTAssertEqual(try decode(frozen).counts,["checkin_queued":1,"checkin_tracked":1,"checkin_from_suggestion":1])
     }
 
     func testNothingRecordedMeansNothingToSend() async {

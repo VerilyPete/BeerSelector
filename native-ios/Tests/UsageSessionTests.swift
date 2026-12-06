@@ -632,6 +632,30 @@ final class UsageTelemetryTests: XCTestCase {
         XCTAssertEqual(sent,["session_started":2,"session_tracked":2,"checkin_queued":2,"session_with_checkin":2])
     }
 
+    func testAGroupedCallSamplesOnceAndIsOneRecorderWrite() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("UsageTelemetryTests-\(UUID().uuidString)")
+        addTeardownBlock { try? FileManager.default.removeItem(at:directory) }
+        let writer = UsageTestWriter()
+        var sampled = 0
+        let telemetry = UsageTelemetry(
+            recorder:UsageRecorder(url:directory.appendingPathComponent("state.json"),write:writer.write),
+            transport:nil,
+            dimensions:{ sampled += 1; return UsageDimensions(appVersion:"1.1.0",aiStatus:.appleIntelligence,osMajor:26) },
+            backgroundTask:{ work in await work() }
+        )
+        telemetry.scenePhase(.active)
+        await telemetry.idle()
+        let (writes, samples) = (writer.writes.count, sampled)
+
+        telemetry.record([.checkinQueued,.checkinTracked,.checkinFromSuggestion])
+        await telemetry.idle()
+
+        XCTAssertEqual(writer.writes.count,writes + 1)
+        XCTAssertEqual(sampled,samples + 1)
+        let sent = await drained(telemetry)
+        XCTAssertEqual(sent,["session_started":1,"session_tracked":1,"checkin_queued":1,"checkin_tracked":1,"checkin_from_suggestion":1,"session_with_checkin":1])
+    }
+
     func testWithoutATransportEventsAreKeptAndNothingIsSent() async {
         let telemetry = telemetry(transport:nil)
         telemetry.scenePhase(.active)

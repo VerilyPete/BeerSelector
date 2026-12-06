@@ -32,6 +32,10 @@
     { "name": "fallback_context_budget", "count": 12 },
     { "name": "session_tracked", "count": 27 },
     { "name": "session_with_checkin", "count": 26 },
-    { "name": "session_with_suggestions", "count": 28 }
+    { "name": "session_with_suggestions", "count": 28 },
+    { "name": "checkin_tracked", "count": 30 },
+    { "name": "checkin_delivered", "count": 32 },
+    { "name": "checkin_attempt_failed", "count": 29 },
+    { "name": "checkin_needs_review", "count": 31 }
   ]
 }
