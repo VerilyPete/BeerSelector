@@ -124,6 +124,7 @@ actor UsageRecorder {
     /// move `lastActiveAt`, and never before the session decision for this return has run.
     /// Counts every event of one user action in one state change, so one snapshot write.
     func record(_ events: [UsageEvent], dimensions: UsageDimensions, whileActive: Bool = false) {
+        guard !events.isEmpty else { return }
         let recorded = state().recording(events,dimensions:dimensions,now:now())
         _ = commit(whileActive && phase == .active && !pendingDecision ? recorded.active(at:now()) : recorded,keepIfUnsaved:true)
     }

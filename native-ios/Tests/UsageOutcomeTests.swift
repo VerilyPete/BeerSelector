@@ -230,6 +230,16 @@ final class UsageOutcomeTests: XCTestCase {
         }
     }
 
+    @MainActor func testARecommendationWhosePreDispatchReloadFailsCountsNothing() async throws {
+        try await assertOutcomes([],recommendation:true) { c, id in
+            try c.db.execute("ALTER TABLE rewards RENAME TO rewards_broken")
+            var sent = 0
+            c.fixture.handler = Self.responding { request in if request.url!.path == "/addToQueue.php" { sent += 1 }; return (200,Data()) }
+            await c.model.processOperations(only:id)
+            XCTAssertEqual(sent,0)
+        }
+    }
+
     @MainActor func testPreviewModeCountsNothing() async throws {
         try await assertOutcomes([]) { c, _ in
             c.model.session = MemberSession(memberId:"preview",storeId:"1",storeName:"Fixture",sessionId:"session")

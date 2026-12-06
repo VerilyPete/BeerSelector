@@ -157,6 +157,16 @@ final class UsageRecorderTests: XCTestCase {
                                             "checkin_from_suggestion":1,"session_with_checkin":1,"view_home":1]])
     }
 
+    func testAnEmptyGroupWritesNothingAndSendsNothing() async throws {
+        let url = stateURL()
+        let writer = UsageTestWriter()
+        let recorder = UsageRecorder(url:url,write:writer.write)
+        await recorder.record([],dimensions:Self.current,whileActive:true)
+        let batch = await recorder.nextBatch()
+        XCTAssertEqual(writer.writes.count,0)
+        XCTAssertNil(batch)
+    }
+
     func testFiveHundredAndOneSuggestedCheckInsFreezeBalanced() async throws {
         let recorder = recorder(stateURL())
         for _ in 0..<501 { await recorder.record(suggestedCheckIn,dimensions:Self.current) }

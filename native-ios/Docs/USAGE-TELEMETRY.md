@@ -31,14 +31,15 @@ The 32 event names and their trigger points are in `Core/Usage.swift` (`UsageEve
 and `Core/AppModel.swift` (`recordUsage`). Each fires once per user action, never from
 view lifecycle hooks, and never in preview sessions, with two exceptions:
 
-- `session_tracked`, `session_with_checkin` and `session_with_suggestions` are derived by
-  the recorder (below), not passed in by the app.
+- `session_started`, `session_tracked`, `session_with_checkin` and `session_with_suggestions`
+  are derived by the recorder (below), not passed in by the app.
 - `checkin_delivered`, `checkin_attempt_failed` and `checkin_needs_review` come from
   delivering a saved check-in, not from the tap that saved it.
 
-The events of one user action are recorded together, in one snapshot write: a check-in
-counts `checkin_queued`, `checkin_tracked` and, for a suggestion, `checkin_from_suggestion`
-in the same write, so a freeze can't split them.
+A check-in records `checkin_queued`, `checkin_tracked` and, for a suggestion,
+`checkin_from_suggestion` together, in one snapshot write, so a freeze can't split them.
+Other events are recorded one call at a time; published suggestions, for example, record
+`local_matching_used` and its fallback reason separately.
 
 ## Session flags
 
@@ -68,10 +69,11 @@ The marker never reaches Flying Saucer: only the four named form fields are sent
   the member's queue. A recommendation with an empty body counts as delivered.
 - **`checkin_attempt_failed`** counts each dispatch that was entered and failed, whether or
   not a request left the device. A local failure after the server accepted counts too, because
-  the app then retries. A cancelled attempt, an account change, and a failure before dispatch
-  (the status write or reload) count nothing.
+  the app then retries. A cancelled attempt doesn't count as failed, and an account change or a
+  failure before dispatch (the status write or reload) counts nothing.
 - **`checkin_needs_review`** counts each time the app wrote the operation as `failed` after
-  an attempt. It can repeat: every failed recommendation ends in review, and a manual retry of
+  an attempt, including a cancelled attempt on a recommendation or on an exhausted check-in.
+  A status write that fails counts no review. It can repeat: every failed recommendation ends in review, and a manual retry of
   an exhausted check-in can end in review again. So `checkin_delivered + checkin_needs_review`
   can exceed `checkin_tracked`.
 - The usage write is separate from the queue write. A crash between them loses one count.

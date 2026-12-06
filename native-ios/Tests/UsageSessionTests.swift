@@ -214,6 +214,18 @@ final class UsageSessionTests: XCTestCase {
         await returnToForeground(recorder)
     }
 
+    func testASessionStartIsOneWriteHoldingBothCountsAndNoFlags() async throws {
+        let device = device()
+        let writer = UsageTestWriter()
+        let recorder = UsageRecorder(url:device.url,now:{ device.clock.now },newID:{ device.ids.make() },write:writer.write)
+        await recorder.phaseChanged(.active,dimensions:Self.dimensions)
+        XCTAssertEqual(writer.writes.count,1)
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with:try XCTUnwrap(writer.writes.first)) as? [String:Any])
+        let live = try XCTUnwrap(object["live"] as? [[String:Any]])
+        XCTAssertEqual(live.map { $0["counts"] as? [String:Int] },[["session_started":1,"session_tracked":1]])
+        XCTAssertEqual(object["trackedFlags"] as? [String],[])
+    }
+
     func testTheFirstCheckInOfASessionFlagsItOnce() async {
         let device = device()
         let recorder = device.launch()
@@ -281,8 +293,10 @@ final class UsageSessionTests: XCTestCase {
         let relaunched = device.launch()
         await relaunched.phaseChanged(.active,dimensions:Self.dimensions)
         await relaunched.record(.checkinQueued,dimensions:Self.dimensions,whileActive:true)
+        await relaunched.record(.suggestionsOpened,dimensions:Self.dimensions,whileActive:true)
         let sent = await counts(device)
-        XCTAssertEqual(sent,[["session_started":1,"session_tracked":1,"checkin_queued":2,"session_with_checkin":1]])
+        XCTAssertEqual(sent,[["session_started":1,"session_tracked":1,"checkin_queued":2,"session_with_checkin":1,
+                              "suggestions_opened":1,"session_with_suggestions":1]])
     }
 
     func testATrackedSessionStillEarnsItsFlagAfterARelaunch() async {
@@ -313,8 +327,10 @@ final class UsageSessionTests: XCTestCase {
         let relaunched = device.launch()
         await relaunched.phaseChanged(.active,dimensions:Self.dimensions)
         await relaunched.record(.suggestionsOpened,dimensions:Self.dimensions,whileActive:true)
+        await relaunched.record(.checkinQueued,dimensions:Self.dimensions,whileActive:true)
+        await relaunched.record(.suggestionsOpened,dimensions:Self.dimensions,whileActive:true)
         let sent = await counts(device)
-        XCTAssertEqual(sent,[["suggestions_opened":1]])
+        XCTAssertEqual(sent,[["suggestions_opened":2,"checkin_queued":1,"session_with_checkin":1]])
     }
 
     func testAPendingBatchExpiringDuringALiveSessionKeepsTheFlags() async {
@@ -326,9 +342,10 @@ final class UsageSessionTests: XCTestCase {
         device.clock.advance(UsageState.pendingLifetime + 1)
         let afterExpiry = await recorder.nextBatch()
         await recorder.record(.checkinQueued,dimensions:Self.dimensions,whileActive:true)
+        await recorder.record(.suggestionsOpened,dimensions:Self.dimensions,whileActive:true)
         let sent = await counts(device)
         XCTAssertNil(afterExpiry)
-        XCTAssertEqual(sent,[["checkin_queued":1]])
+        XCTAssertEqual(sent,[["checkin_queued":1,"suggestions_opened":1,"session_with_suggestions":1]])
     }
 
     func testASessionStartedAfterARelaunchResetsTheFlags() async {
@@ -654,6 +671,35 @@ final class UsageTelemetryTests: XCTestCase {
         XCTAssertEqual(sampled,samples + 1)
         let sent = await drained(telemetry)
         XCTAssertEqual(sent,["session_started":1,"session_tracked":1,"checkin_queued":1,"checkin_tracked":1,"checkin_from_suggestion":1,"session_with_checkin":1])
+    }
+
+    func testAPendingTriggerSendsNothingAndTheActivationFlushesOnlyWhenItStartsASession() async {
+        let start = ["session_started","session_tracked"]
+        let cases: [(gap: TimeInterval, flagged: Bool, expected: [[String]])] = [
+            (3 * Self.hour - 1, false, [start]),
+            (3 * Self.hour - 1, true, [start,["checkin_queued","session_with_checkin"]]),
+            (3 * Self.hour, false, [start,["session_started","checkin_queued","session_tracked","session_with_checkin"]]),
+            (3 * Self.hour, true, [start,["checkin_queued","session_with_checkin"],["session_started","checkin_queued","session_tracked"]]),
+        ]
+        for item in cases {
+            let clock = UsageTestClock()
+            let transport = CountingTransport()
+            let telemetry = telemetry(transport:transport,clock:clock)
+            telemetry.scenePhase(.active)
+            await telemetry.idle()
+            if item.flagged { telemetry.record(.checkinQueued) }
+            await leave(telemetry)
+            clock.advance(item.gap)
+            let beforeTrigger = await transport.bodies.count
+            telemetry.record(.checkinQueued)
+            await telemetry.idle()
+            let afterTrigger = await transport.bodies.count
+            telemetry.scenePhase(.active)
+            await telemetry.idle()
+            let sent = await transport.bodies
+            XCTAssertEqual(afterTrigger,beforeTrigger,"gap \(item.gap), flagged \(item.flagged)")
+            XCTAssertEqual(names(sent),item.expected,"gap \(item.gap), flagged \(item.flagged)")
+        }
     }
 
     func testWithoutATransportEventsAreKeptAndNothingIsSent() async {
