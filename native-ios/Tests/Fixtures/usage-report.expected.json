@@ -29,6 +29,9 @@
     { "name": "fallback_deadline_expired", "count": 5 },
     { "name": "fallback_provider_failure", "count": 14 },
     { "name": "fallback_invalid_output", "count": 18 },
-    { "name": "fallback_context_budget", "count": 12 }
+    { "name": "fallback_context_budget", "count": 12 },
+    { "name": "session_tracked", "count": 27 },
+    { "name": "session_with_checkin", "count": 26 },
+    { "name": "session_with_suggestions", "count": 28 }
   ]
 }
