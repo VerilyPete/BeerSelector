@@ -1,9 +1,11 @@
 import XCTest
 @testable import BeerSelectorNative
 
+/// Keeps each call's events together, so a grouped call can't be passed off as a loop of single ones.
 @MainActor final class UsageSpy: UsageRecording {
-    private(set) var events: [UsageEvent] = []
-    func record(_ event: UsageEvent) { events.append(event) }
+    private(set) var calls: [[UsageEvent]] = []
+    var events: [UsageEvent] { calls.flatMap { $0 } }
+    func record(_ events: [UsageEvent]) { calls.append(events) }
 }
 
 /// Each event fires once per user action, at the point the worker plan names, and never in preview.
@@ -90,21 +92,42 @@ final class UsageTriggerTests: XCTestCase {
 
     // MARK: Check-ins
 
-    @MainActor func testAManualCheckInCountsOnceWhenSavedLocally() async throws {
+    @MainActor func testAManualCheckInCountsOnceAsTrackedInOneCallWhenSavedLocally() async throws {
         try await withModel { c in
             c.model.offline = true
             await c.model.checkIn(Beer(id:"new",name:"New beer"))
-            XCTAssertEqual(c.usage.events,[.checkinQueued])
+            XCTAssertEqual(c.usage.calls,[[.checkinQueued,.checkinTracked]])
+            XCTAssertEqual(try c.db.operations().map { $0.payload["outcomeTracked"] },["true"])
         }
     }
 
-    @MainActor func testASuggestedCheckInAlsoCountsAsFromASuggestionWhateverHappensToDelivery() async throws {
+    @MainActor func testASuggestedCheckInIsOneGroupedCallWithItsDeliveryInLaterCalls() async throws {
         try await withModel { c in
             let beer = Beer(id:"new",name:"New beer")
             try c.db.replaceBeers([beer]); try c.model.reload()
             c.fixture.handler = { _ in throw URLError(.badServerResponse) }
             await c.model.checkIn(beer,recommendation:true)
-            XCTAssertEqual(c.usage.events,[.checkinQueued,.checkinFromSuggestion])
+            XCTAssertEqual(c.usage.calls,[[.checkinQueued,.checkinTracked,.checkinFromSuggestion],[.checkinAttemptFailed],[.checkinNeedsReview]])
+            XCTAssertEqual(try c.db.operations().map { $0.payload["outcomeTracked"] },["true"])
+        }
+    }
+
+    @MainActor func testACheckInSavedBeforeAFailingReloadStillCountsAsTracked() async throws {
+        try await withModel { c in
+            c.model.offline = true
+            try c.db.execute("ALTER TABLE rewards RENAME TO rewards_broken")
+            await c.model.checkIn(Beer(id:"new",name:"New beer"))
+            XCTAssertEqual(c.usage.calls,[[.checkinQueued,.checkinTracked]])
+            XCTAssertEqual(try c.db.operations().map { $0.payload["outcomeTracked"] },["true"])
+        }
+    }
+
+    @MainActor func testACheckInWhoseEnqueueFailsCountsNothing() async throws {
+        try await withModel { c in
+            c.model.offline = true
+            try c.db.execute("CREATE TRIGGER refuse BEFORE INSERT ON operation_queue BEGIN SELECT RAISE(ABORT,'refused'); END")
+            await c.model.checkIn(Beer(id:"new",name:"New beer"))
+            XCTAssertEqual(c.usage.calls,[])
         }
     }
 

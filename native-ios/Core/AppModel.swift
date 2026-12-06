@@ -160,6 +160,7 @@ final class AppModel: ObservableObject {
     private var pendingNotices: [Notice] = []
     private var noticeSpacingTask: Task<Void, Never>?
     var noticeSpacing: @MainActor () async -> Void = { try? await Task.sleep(for:.milliseconds(500)) }
+    var operationBackoff: @MainActor (Duration) async throws -> Void = { try await Task.sleep(for:$0) }
     var notice: String? {
         get { presentedNotice?.message }
         set {
@@ -245,9 +246,10 @@ final class AppModel: ObservableObject {
     var usageDisclosure: String? {
         api.configuration.usageTelemetryEnabled ? "This beta sends daily counts of which features you use, tagged with a random ID for this install, to help decide what to improve. They don't include beer names, searches or your account." : nil
     }
-    func recordUsage(_ event: UsageEvent) {
+    func recordUsage(_ event: UsageEvent) { recordUsage([event]) }
+    func recordUsage(_ events: [UsageEvent]) {
         guard !previewMode else { return }
-        usage?.record(event)
+        usage?.record(events)
     }
     lazy var enrichment = EnrichmentService(api:api)
     let credentials: CredentialStore
@@ -812,6 +814,7 @@ final class AppModel: ObservableObject {
         busyIDs.insert(beer.id); defer { if token == epoch { busyIDs.remove(beer.id) } }
         var payload = ["beerId":beer.id,"beerName":beer.brew_name,"storeId":member.storeId,"storeName":member.storeName,"memberId":member.memberId]
         if recommendation { payload["recommendation"] = "true" }
+        payload["outcomeTracked"] = "true"
         if let choiceContextID { payload["choiceContextID"] = choiceContextID }
         var savedRecommendation = false
         do {
@@ -827,8 +830,7 @@ final class AppModel: ObservableObject {
             }
             id = try db.enqueue(type:"CHECK_IN_BEER",payload:payload)
             savedRecommendation = recommendation
-            recordUsage(.checkinQueued)
-            if recommendation { recordUsage(.checkinFromSuggestion) }
+            recordUsage([.checkinQueued,.checkinTracked] + (recommendation ? [.checkinFromSuggestion] : []))
             try reload()
             if let choice = manualChoice, let account = recommendationAccount {
                 do { try db.saveChoicePresentation(choice,account:account) }
@@ -876,6 +878,8 @@ final class AppModel: ObservableObject {
                 let dispatchStatus = op.payload["recommendation"] == "true" ? "failed" : "retrying"
                 let dispatchError: String? = dispatchStatus == "failed" ? "Check-in may have been sent. Review your beer queue before retrying." : nil
                 try db.execute("UPDATE operation_queue SET status=?,error_message=?,last_retry_timestamp=? WHERE id=?",[dispatchStatus,dispatchError,String(Date().timeIntervalSince1970 * 1000),op.id]); try reload()
+                // Outcome events count only check-ins saved by a build that also counted them as tracked.
+                let outcomeTracked = op.payload["outcomeTracked"] == "true"
                 do {
                     let fields = ["chitCode":"\(beerID)-\(member.storeId)-\(member.memberId)","chitBrewId":beerID,"chitBrewName":name,"chitStoreName":member.storeName]
                     let (data,_) = try await api.request(api.configuration.endpoint("addToQueue.php"),method:"POST",fields:fields,member:member,cookies:cookies,retry:false)
@@ -890,6 +894,7 @@ final class AppModel: ObservableObject {
                     guard token == epoch else { outcome = .cancelled; return results }
                     try db.execute("DELETE FROM operation_queue WHERE id=?",[op.id])
                     results[op.id] = .added
+                    if outcomeTracked { recordUsage(.checkinDelivered) }
                     if let choiceID = op.payload["choiceContextID"], let account = recommendationAccount {
                         // A cache failure must never turn a delivered check-in into a retry.
                         do { try db.updateChoice(id:choiceID,account:account,beerID:beerID,outcome:.added) }
@@ -901,17 +906,19 @@ final class AppModel: ObservableObject {
                 } catch {
                     outcome = Diagnostics.isCancellation(error) ? .cancelled : .failure
                     guard token == epoch else { outcome = .cancelled; return results }
+                    if outcomeTracked && !Diagnostics.isCancellation(error) { recordUsage(.checkinAttemptFailed) }
                     // Match the reference: failed check-ins remain pending for up to three retries.
                     results[op.id] = .needsReview
                     if op.retryCount < 3 && op.payload["recommendation"] != "true" {
                         try db.execute("UPDATE operation_queue SET status='pending',retry_count=retry_count+1,error_message=? WHERE id=?",[error.localizedDescription,op.id])
                     } else {
                         try db.execute("UPDATE operation_queue SET status='failed',error_message=? WHERE id=?",[error.localizedDescription,op.id])
+                        if outcomeTracked { recordUsage(.checkinNeedsReview) }
                     }
                     self.error = "Check-in could not be confirmed. Review Pending Operations and your beer queue before retrying."
                 }
                 try reload()
-                if op.retryCount > 0 { try await Task.sleep(for:.seconds(min(pow(2,Double(op.retryCount)),30))) }
+                if op.retryCount > 0 { try await operationBackoff(.seconds(min(pow(2,Double(op.retryCount)),30))) }
             }
             await refreshQueue()
         } catch { outcome = Diagnostics.isCancellation(error) ? .cancelled : .failure; if token == epoch { self.error = error.localizedDescription } }

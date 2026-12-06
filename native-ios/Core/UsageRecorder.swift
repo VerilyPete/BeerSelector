@@ -26,26 +26,45 @@ struct UsageState: Equatable, Sendable {
 
     static let sessionGap: TimeInterval = 3 * 3600
 
+    /// The per-session flag each trigger earns the first time it is recorded in a tracked session.
+    static let flags: [UsageEvent:UsageEvent] = [.checkinQueued:.sessionWithCheckin,.suggestionsOpened:.sessionWithSuggestions]
+
     let installID: UUID
     let live: [Tuple]
     let pending: UsagePendingBatch?
-    var lastActiveAt: Date? = nil
+    /// Nil when the current session was not started by a build that tracks flags.
+    let trackedFlags: Set<UsageEvent>?
+    let lastActiveAt: Date?
 
-    func recording(_ event: UsageEvent, dimensions: UsageDimensions, now: Date) -> Self {
+    init(installID: UUID, live: [Tuple], pending: UsagePendingBatch?, trackedFlags: Set<UsageEvent>?, lastActiveAt: Date? = nil) {
+        self.installID = installID; self.live = live; self.pending = pending; self.trackedFlags = trackedFlags; self.lastActiveAt = lastActiveAt
+    }
+
+    /// Counts the events in one state change, with any session flag they earn.
+    func recording(_ events: [UsageEvent], dimensions: UsageDimensions, now: Date) -> Self {
+        let (counted, flags) = events.reduce(([UsageEvent](), trackedFlags)) { result, event in
+            guard let flag = Self.flags[event], let tracked = result.1, !tracked.contains(flag) else { return (result.0 + [event], result.1) }
+            return (result.0 + [event,flag], tracked.union([flag]))
+        }
         guard let index = live.firstIndex(where: { $0.dimensions == dimensions }) else {
-            return Self(installID:installID,live:live + [Tuple(dimensions:dimensions,since:now,counts:[event:1])],pending:pending,lastActiveAt:lastActiveAt)
+            let counts = counted.reduce(into:[UsageEvent:Int]()) { $0[$1, default:0] += 1 }
+            return Self(installID:installID,live:live + [Tuple(dimensions:dimensions,since:now,counts:counts)],pending:pending,trackedFlags:flags,lastActiveAt:lastActiveAt)
         }
         let tuple = live[index]
-        var counts = tuple.counts
-        counts[event, default:0] += 1
+        let counts = counted.reduce(into:tuple.counts) { $0[$1, default:0] += 1 }
         var next = live
         next[index] = Tuple(dimensions:tuple.dimensions,since:tuple.since,counts:counts)
-        return Self(installID:installID,live:next,pending:pending,lastActiveAt:lastActiveAt)
+        return Self(installID:installID,live:next,pending:pending,trackedFlags:flags,lastActiveAt:lastActiveAt)
+    }
+
+    func startingSession(dimensions: UsageDimensions, now: Date) -> Self {
+        Self(installID:installID,live:live,pending:pending,trackedFlags:[],lastActiveAt:lastActiveAt)
+            .recording([.sessionStarted,.sessionTracked],dimensions:dimensions,now:now)
     }
 
     func expiring(now: Date) -> Self {
         guard let pending, now.timeIntervalSince(pending.createdAt) > Self.pendingLifetime else { return self }
-        return Self(installID:installID,live:live,pending:nil,lastActiveAt:lastActiveAt)
+        return Self(installID:installID,live:live,pending:nil,trackedFlags:trackedFlags,lastActiveAt:lastActiveAt)
     }
 
     func freezing(now: Date, batchID: UUID) throws -> Self {
@@ -60,11 +79,11 @@ struct UsageState: Equatable, Sendable {
         var next = live
         if remainder.isEmpty { next.remove(at:oldest) }
         else { next[oldest] = Tuple(dimensions:tuple.dimensions,since:tuple.since,counts:remainder) }
-        return Self(installID:installID,live:next,pending:UsagePendingBatch(batchID:batchID,createdAt:now,body:body),lastActiveAt:lastActiveAt)
+        return Self(installID:installID,live:next,pending:UsagePendingBatch(batchID:batchID,createdAt:now,body:body),trackedFlags:trackedFlags,lastActiveAt:lastActiveAt)
     }
 
     func active(at now: Date) -> Self {
-        Self(installID:installID,live:live,pending:pending,lastActiveAt:now)
+        Self(installID:installID,live:live,pending:pending,trackedFlags:trackedFlags,lastActiveAt:now)
     }
 
     func startsSession(at now: Date) -> Bool {
@@ -73,7 +92,7 @@ struct UsageState: Equatable, Sendable {
 
     func acknowledging(_ batchID: UUID) -> Self {
         guard pending?.batchID == batchID else { return self }
-        return Self(installID:installID,live:live,pending:nil,lastActiveAt:lastActiveAt)
+        return Self(installID:installID,live:live,pending:nil,trackedFlags:trackedFlags,lastActiveAt:lastActiveAt)
     }
 }
 
@@ -88,6 +107,7 @@ actor UsageRecorder {
     private let url: URL
     private let now: @Sendable () -> Date
     private let newID: @Sendable () -> UUID
+    private let write: @Sendable (Data, URL) throws -> Void
     private var loaded: UsageState?
     private var unsaved = false
     private var flushing = false
@@ -95,14 +115,17 @@ actor UsageRecorder {
     private var pendingDecision = true
     static let maxBatchesPerFlush = 5
 
-    init(url: URL = UsageRecorder.defaultURL, now: @escaping @Sendable () -> Date = { Date() }, newID: @escaping @Sendable () -> UUID = { UUID() }) {
-        self.url = url; self.now = now; self.newID = newID
+    init(url: URL = UsageRecorder.defaultURL, now: @escaping @Sendable () -> Date = { Date() }, newID: @escaping @Sendable () -> UUID = { UUID() },
+         write: @escaping @Sendable (Data, URL) throws -> Void = { try $0.write(to:$1,options:.atomic) }) {
+        self.url = url; self.now = now; self.newID = newID; self.write = write
     }
 
     /// `whileActive` is whether the app was in the foreground when the user acted. Only such events
     /// move `lastActiveAt`, and never before the session decision for this return has run.
-    func record(_ event: UsageEvent, dimensions: UsageDimensions, whileActive: Bool = false) {
-        let recorded = state().recording(event,dimensions:dimensions,now:now())
+    /// Counts every event of one user action in one state change, so one snapshot write.
+    func record(_ events: [UsageEvent], dimensions: UsageDimensions, whileActive: Bool = false) {
+        guard !events.isEmpty else { return }
+        let recorded = state().recording(events,dimensions:dimensions,now:now())
         _ = commit(whileActive && phase == .active && !pendingDecision ? recorded.active(at:now()) : recorded,keepIfUnsaved:true)
     }
 
@@ -123,7 +146,7 @@ actor UsageRecorder {
             pendingDecision = false
             let current = state()
             let starts = current.startsSession(at:now())
-            let decided = starts ? current.recording(.sessionStarted,dimensions:dimensions,now:now()) : current
+            let decided = starts ? current.startingSession(dimensions:dimensions,now:now()) : current
             _ = commit(decided.active(at:now()),keepIfUnsaved:true)
             return starts
         }
@@ -163,7 +186,7 @@ actor UsageRecorder {
 
     private func state() -> UsageState {
         if let loaded { return loaded }
-        let state = UsageSnapshot.read(url) ?? UsageState(installID:newID(),live:[],pending:nil)
+        let state = UsageSnapshot.read(url) ?? UsageState(installID:newID(),live:[],pending:nil,trackedFlags:nil)
         loaded = state
         return state
     }
@@ -172,7 +195,7 @@ actor UsageRecorder {
         guard next != state() || unsaved else { return true }
         do {
             try FileManager.default.createDirectory(at:url.deletingLastPathComponent(),withIntermediateDirectories:true)
-            try UsageSnapshot(next).encoded().write(to:url,options:.atomic)
+            try write(UsageSnapshot(next).encoded(),url)
             loaded = next
             unsaved = false
             return true
@@ -180,6 +203,12 @@ actor UsageRecorder {
             if keepIfUnsaved { loaded = next; unsaved = true }
             return false
         }
+    }
+}
+
+extension UsageRecorder {
+    func record(_ event: UsageEvent, dimensions: UsageDimensions, whileActive: Bool = false) {
+        record([event],dimensions:dimensions,whileActive:whileActive)
     }
 }
 
@@ -197,11 +226,13 @@ private struct UsageSnapshot: Codable {
     let installID: UUID
     let live: [Tuple]
     let pending: UsagePendingBatch?
+    let trackedFlags: [String]?
     let lastActiveAt: Date?
 
     init(_ state: UsageState) {
         installID = state.installID
         pending = state.pending
+        trackedFlags = state.trackedFlags.map { $0.map(\.rawValue).sorted() }
         lastActiveAt = state.lastActiveAt
         live = state.live.map {
             Tuple(appVersion:$0.dimensions.appVersion,aiStatus:$0.dimensions.aiStatus.rawValue,osMajor:$0.dimensions.osMajor,
@@ -221,6 +252,6 @@ private struct UsageSnapshot: Codable {
             guard !counts.isEmpty else { return nil }
             return UsageState.Tuple(dimensions:UsageDimensions(appVersion:tuple.appVersion,aiStatus:status,osMajor:tuple.osMajor),since:tuple.since,counts:counts)
         }
-        return UsageState(installID:snapshot.installID,live:live,pending:snapshot.pending,lastActiveAt:snapshot.lastActiveAt)
+        return UsageState(installID:snapshot.installID,live:live,pending:snapshot.pending,trackedFlags:snapshot.trackedFlags.map { Set($0.compactMap(UsageEvent.init(rawValue:))) },lastActiveAt:snapshot.lastActiveAt)
     }
 }

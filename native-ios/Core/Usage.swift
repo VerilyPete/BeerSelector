@@ -28,6 +28,13 @@ enum UsageEvent: String, CaseIterable, Sendable {
     case fallbackProviderFailure = "fallback_provider_failure"
     case fallbackInvalidOutput = "fallback_invalid_output"
     case fallbackContextBudget = "fallback_context_budget"
+    case sessionTracked = "session_tracked"
+    case sessionWithCheckin = "session_with_checkin"
+    case sessionWithSuggestions = "session_with_suggestions"
+    case checkinTracked = "checkin_tracked"
+    case checkinDelivered = "checkin_delivered"
+    case checkinAttemptFailed = "checkin_attempt_failed"
+    case checkinNeedsReview = "checkin_needs_review"
 }
 
 enum UsageAIStatus: String, Sendable {

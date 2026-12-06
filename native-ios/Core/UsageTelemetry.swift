@@ -9,7 +9,12 @@ extension UsageDimensions {
 }
 
 @MainActor protocol UsageRecording: AnyObject {
-    func record(_ event: UsageEvent)
+    /// Records the events of one user action together, in one recorder write.
+    func record(_ events: [UsageEvent])
+}
+
+extension UsageRecording {
+    func record(_ event: UsageEvent) { record([event]) }
 }
 
 extension UsageEvent {
@@ -51,10 +56,10 @@ extension UsageEvent {
         UsageTelemetry(recorder:UsageRecorder(),transport:UsageHTTPTransport(api:api),dimensions:{ .current },backgroundTask:applicationBackgroundTask)
     }
 
-    func record(_ event: UsageEvent) {
+    func record(_ events: [UsageEvent]) {
         let dimensions = dimensions()
         let whileActive = active
-        enqueue { await $0.record(event,dimensions:dimensions,whileActive:whileActive) }
+        enqueue { await $0.record(events,dimensions:dimensions,whileActive:whileActive) }
     }
 
     func scenePhase(_ phase: UsagePhase) {

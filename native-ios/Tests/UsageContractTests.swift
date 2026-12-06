@@ -6,7 +6,7 @@ import XCTest
 /// usage-report.expected.json. Only this target can see `UsageEvent`, so it proves the
 /// fixtures cover every event the app can send.
 final class UsageContractTests: XCTestCase {
-    private static let shuffledCounts = [7, 19, 2, 24, 11, 15, 1, 22, 9, 17, 4, 25, 13, 6, 20, 3, 10, 23, 16, 8, 21, 5, 14, 18, 12]
+    private static let shuffledCounts = [7, 19, 2, 24, 11, 15, 1, 22, 9, 17, 4, 25, 13, 6, 20, 3, 10, 23, 16, 8, 21, 5, 14, 18, 12, 27, 26, 28, 30, 32, 29, 31]
 
     private static func canonicalBatch() throws -> UsageBatch {
         guard UsageEvent.allCases.count == shuffledCounts.count else {
