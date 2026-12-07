@@ -61,7 +61,7 @@ Cloud lists build/test logs and XCResult artifacts. Local result-bundle retentio
 3. Select the shared `BeerSelectorNative` scheme. Use a Test action with the `All` plan, Debug configuration, and an available iPhone simulator. Start with the same Xcode version as local validation (26.3); pin the workflow version rather than silently tracking a moving latest version.
 4. Trigger on pull requests and changes to the migration branch. Include changes under `native-ios/` in any path filter. Require the test action to succeed before merging.
 5. The post-clone hook creates an empty, ignored `ServiceConfiguration.plist` only when absent, satisfying the resource reference without production credentials. Do not add API keys to this test workflow. This setup is for testing, not a configured production archive/distribution workflow.
-6. Confirm Cloud discovers the hook and plan, reports the expected test count, and retains `.xcresult` and coverage results. Enable a separate periodic iPad/minimum-supported-runtime run when that runtime is offered; do not claim iOS 17.6 runtime certification from a newer simulator.
+6. Confirm Cloud discovers the hook and plan, reports the expected test count, and retains `.xcresult` and coverage results. Enable a separate periodic iPad/minimum-supported-runtime run when that runtime is offered; do not claim iOS 17.0 runtime certification from a newer simulator.
 
 The test plan supplies `BEERSELECTOR_TEST_HOST=1`. No UUID, local filesystem path, or personal account state is required by Cloud. A fresh checkout build must pass before calling the repository Cloud-ready; the first successful actual Cloud run is a separate acceptance criterion.
 
@@ -153,7 +153,7 @@ The existing redirect delegate now collects URLSession task duration and redirec
 
 Debug Settings → Performance Diagnostics displays a snapshot and offers Share Diagnostics. Reports contain no credentials, URLs/query values, cookies, request/response bodies, or member identifiers/names. Aggregates reset when the process exits; this is a local session tool, not a historical monitoring backend.
 
-Implementation follows Apple's [OSSignposter interval API](https://developer.apple.com/documentation/os/ossignposter), [URLSession task metrics callback](https://developer.apple.com/documentation/foundation/urlsessiontaskdelegate/urlsession(_:task:didfinishcollecting:)), and [MetricKit subscriber manager](https://developer.apple.com/documentation/metrickit/mxmetricmanager), using APIs available at the iOS 17.6 deployment target.
+Implementation follows Apple's [OSSignposter interval API](https://developer.apple.com/documentation/os/ossignposter), [URLSession task metrics callback](https://developer.apple.com/documentation/foundation/urlsessiontaskdelegate/urlsession(_:task:didfinishcollecting:)), and [MetricKit subscriber manager](https://developer.apple.com/documentation/metrickit/mxmetricmanager), using APIs available at the iOS 17.0 deployment target.
 
 ### Remaining device validation
 

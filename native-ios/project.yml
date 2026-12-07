@@ -1,7 +1,7 @@
 name: BeerSelectorNative
 options:
   deploymentTarget:
-    iOS: '17.6'
+    iOS: '17.0'
 configs:
   Debug: debug
   Release: release
