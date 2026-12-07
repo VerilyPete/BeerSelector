@@ -1,6 +1,6 @@
 # Beer Selector
 
-Native SwiftUI app for the Flying Saucer UFO Club, supporting iPhone and iPad on iOS 17.6 or later.
+Native SwiftUI app for the Flying Saucer UFO Club, supporting iPhone and iPad on iOS 17.0 or later.
 
 ## Build
 

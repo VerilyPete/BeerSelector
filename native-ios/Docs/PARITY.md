@@ -4,7 +4,7 @@ Reference: `60ff13dd74c99f7a666045fef9279d712a76834d` (`security/webview-origin-
 
 Worktree: `/Users/pete/claude/BeerSelector-native`; branch: `migration/native-swiftui`.
 
-Requirements: preserve the custom Robocop design, iOS **17.6**, iPhone and iPad, existing App Store app identity, settings and sessions where technically possible, Live Activities. Android/Kotlin is out of this migration's scope.
+Requirements: preserve the custom Robocop design, iOS **17.0** (lowered from the RN app's 17.6 once the RN app had no users), iPhone and iPad, existing App Store app identity, settings and sessions where technically possible, Live Activities. Android/Kotlin is out of this migration's scope.
 
 This is a working parity ledger, not a release certification. “Implemented” means code exists; it does not mean live-account, upgrade, visual, or device verification has passed. `reference-symbols.json` inventories source symbols; `reference-interactions.json` inventories control/configuration references. Helper functions are translated by responsibility, not mechanically one Swift function per JS function.
 
